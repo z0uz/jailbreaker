@@ -47,6 +47,7 @@ export default function Scans() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadScans();
     const timer = setInterval(loadScans, 5000);
     return () => clearInterval(timer);

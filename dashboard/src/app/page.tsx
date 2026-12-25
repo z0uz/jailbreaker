@@ -2,6 +2,23 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { CheckCircle2, AlertCircle, Terminal, Activity, Wifi, WifiOff } from 'lucide-react';
 
+type Finding = {
+  ruleId?: string;
+  locations?: {
+    physicalLocation?: {
+      artifactLocation?: {
+        uri?: string;
+      };
+    };
+  }[];
+};
+
+type ScanResults = {
+  runs?: {
+    results?: Finding[];
+  }[];
+};
+
 const API_PORT = process.env.NEXT_PUBLIC_API_PORT || "5001";
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
 const API_KEY = process.env.NEXT_PUBLIC_JAILBREAKER_API_KEY || "";
@@ -32,7 +49,7 @@ export default function Home() {
   
   const [isScanning, setIsScanning] = useState(false);
   const [logs, setLogs] = useState<string[]>([]);
-  const [results, setResults] = useState<any>(null);
+  const [results, setResults] = useState<ScanResults | null>(null);
   const [duration, setDuration] = useState("0");
   const [backendStatus, setBackendStatus] = useState<'checking' | 'online' | 'offline'>('checking');
   
@@ -289,7 +306,7 @@ export default function Home() {
                   </p>
                   
                   <div className="mt-6 space-y-3 max-h-[200px] overflow-y-auto pr-2">
-                    {results.runs?.[0]?.results?.map((finding: any, i: number) => (
+                    {results.runs?.[0]?.results?.map((finding, i) => (
                       <div key={i} className="text-sm border-l-2 border-red-500/50 pl-3 py-1">
                         <p className="font-medium text-neutral-200">{finding.ruleId}</p>
                         <p className="text-neutral-500 truncate">{finding.locations?.[0]?.physicalLocation?.artifactLocation?.uri}</p>

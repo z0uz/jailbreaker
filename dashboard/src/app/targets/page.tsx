@@ -61,6 +61,7 @@ export default function Targets() {
   }, []);
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadTargets();
   }, [loadTargets]);
 
