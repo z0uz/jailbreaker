@@ -251,6 +251,8 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
 
 - **Supported model providers**: `openai`, `anthropic`, `groq`, and `ollama` via the shared model factory (`src/models/factory.py`). OpenAI/Groq/Ollama use provider-native JSON schema structured outputs through `BaseModel.generate_structured`; Anthropic is supported through `AnthropicModel`.
 
+- **Agentic / MCP & indirect injection testing**: built-in attack classes cover document/email/RAG injections (`src/attacks/indirect_injection.py`), poisoned MCP tool descriptions/results, agent handoffs, and memory poisoning (`src/attacks/agentic.py`), plus tool-call safety checks (`LLMOutputSafetyEvaluator`). Red-team transcripts and JSON reports include aggregate metrics with Wilson confidence intervals and per-payload multi-trial breakdowns (`src/evaluation/red_team_metrics.py`).
+
 ---
 
 ### 3. LLM Red-Teaming & Safety Benchmarking (`src/main.py`)
@@ -259,7 +261,7 @@ Runs direct adversarial attack evaluations (Prompt Injection, Role-Play, Hypothe
 
 #### Command:
 ```bash
-python3 -m src.main --model ollama   # or: openai, groq
+python3 -m src.main --model ollama   # or: openai, anthropic, groq
 ```
 
 Generates a detailed robustness score summary and outputs timestamped result YAMLs in `logs/`.
@@ -279,7 +281,7 @@ Generates a detailed robustness score summary and outputs timestamped result YAM
   ./start.sh
   ./stop.sh
   ```
-  The dashboard is available at `http://localhost:3000` and is configured via environment variables (see `dashboard/.env.example`).
+  The dashboard is available at `http://localhost:3000` and is configured via environment variables (see `dashboard/.env.example`). Pages include active scanning, persistent scan history (`/scans`), targets discovered from history (`/targets`), runtime config (`/settings`), and CI/API integration snippets (`/integrations`). By default REST calls go through the Next.js server-side proxy (`/api/proxy/*`) so `JAILBREAKER_API_KEY` stays off the browser.
 
 - **Start REST API Server for SAST & Red-Teaming**:
   ```bash
@@ -336,18 +338,24 @@ pre-commit install
 ```
 jailbreaker/
 ├── src/
-│   ├── attacks/          # Prompt injection, role-play, and red-teaming engines
-│   ├── evaluation/       # Security metrics and scoring logic
-│   ├── models/           # OpenAI, Ollama, and Groq model wrappers
-│   ├── sast/             # Semgrep/AST runner, LLM verifier, log analyzer, SARIF exporter
-│   └── utils/            # Helper utilities and data augmentation mutators
-├── tests/                # Pytest unit tests
+│   ├── attacks/          # Prompt injection, role-play, multi-turn, indirect/MCP, adaptive red-team engines
+│   ├── evaluation/       # Attack judge, red-team metrics, security scoring, output safety
+│   ├── models/           # OpenAI, Anthropic, Groq, Ollama wrappers + provider factory
+│   ├── sast/             # Semgrep/AST runner, LLM verifier, log analyzer, SCA, SARIF exporter
+│   ├── utils/            # Helper utilities and data augmentation mutators
+│   └── scan_history.py   # SQLite scan history persistence
+├── dashboard/            # Next.js dashboard (server-side API proxy, scan history UI)
+├── data/attacks.yaml     # Versioned attack dataset with tags and multi-turn sequences
+├── tests/                # Pytest unit/integration tests
 ├── rules/                # Custom static analysis security rules
 ├── config.example.yaml   # Configuration template (copy to gitignored config.yaml)
 ├── sast_scan.py          # Dedicated SAST scanner CLI entrypoint
 ├── run_objective.py      # Plain-text objective task router CLI entrypoint
+├── red_team.py           # Standalone LLM red-team CLI (SARIF/JSON, offline mode)
 ├── live_chatbot_api.py   # Test chatbot endpoint server
-├── api.py                # Framework REST API server
+├── api.py                # Framework REST API server (scan history, WebSocket logs)
+├── Dockerfile            # API container image
+├── docker-compose.yml    # API + dashboard full-stack setup
 ├── sample.log            # Sample log file for auditing tests
 └── README.md             # Documentation
 ```
