@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Jailbreaker Dashboard
 
-## Getting Started
+Next.js (App Router, TypeScript, Tailwind CSS) frontend for the Jailbreaker security suite.
 
-First, run the development server:
+## Running the full stack
+
+From the repository root:
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+./start.sh   # starts FastAPI API on :5001 and this dashboard on :3000
+./stop.sh    # stops both services
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Or run the pieces manually:
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```bash
+# terminal 1 (repo root)
+python3 api.py
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+# terminal 2 (dashboard/)
+npm install
+npm run dev
+```
 
-## Learn More
+Open [http://localhost:3000](http://localhost:3000).
 
-To learn more about Next.js, take a look at the following resources:
+## Environment variables
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Copy `.env.example` to `.env.local` and adjust as needed:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+| Variable | Default | Purpose |
+| :--- | :--- | :--- |
+| `NEXT_PUBLIC_API_URL` | *(empty)* | Full backend base URL, e.g. `http://localhost:5001`. When empty, the dashboard derives it from the current hostname. |
+| `NEXT_PUBLIC_API_PORT` | `5001` | Backend port used when `NEXT_PUBLIC_API_URL` is not set. |
+| `NEXT_PUBLIC_JAILBREAKER_API_KEY` | *(empty)* | Value for the `X-API-Key` header and WebSocket `api_key` query parameter. Must match the backend's `JAILBREAKER_API_KEY`. |
 
-## Deploy on Vercel
+> **Note:** `NEXT_PUBLIC_*` values are embedded in the browser bundle. Only use the API key variable for local/dev setups — do not expose a production secret in a public deployment.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Scripts
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- `npm run dev` — start the development server
+- `npm run build` — production build
+- `npm run start` — serve the production build
+- `npm run lint` — run ESLint
+- `npm run typecheck` — run the TypeScript compiler without emitting files

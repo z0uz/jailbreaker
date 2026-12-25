@@ -9,6 +9,8 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Any, Set, Tuple
 
+from .paths import python_files
+
 logger = logging.getLogger(__name__)
 
 # Known untrusted input sources
@@ -43,7 +45,7 @@ class InterproceduralTaintAnalyzer:
     def analyze(self) -> List[Dict[str, Any]]:
         """Run interprocedural taint analysis across target directory."""
         findings = []
-        files = [self.target_path] if self.target_path.is_file() else list(self.target_path.glob("**/*.py"))
+        files = python_files(self.target_path)
 
         # Step 1: Build Function Definition Registry across all files
         for file_p in files:

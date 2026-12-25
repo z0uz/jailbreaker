@@ -83,7 +83,13 @@ Report exported to: sast_report.sarif
    pip install -r requirements.txt
    ```
 
-3. **Install Semgrep (optional)**:
+3. **Create your local configuration** (gitignored):
+   ```bash
+   cp config.example.yaml config.yaml
+   ```
+   Keep credentials in environment variables such as `OPENAI_API_KEY`, `GROQ_API_KEY`, `ANTHROPIC_API_KEY` rather than writing them into `config.yaml`.
+
+4. **Install Semgrep (optional)**:
    ```bash
    pip install semgrep
    ```
@@ -92,7 +98,7 @@ Report exported to: sast_report.sarif
 
 ## ⚙️ Configuration (`config.yaml`)
 
-Edit `config.yaml` to specify API keys, model choices, and scanning options:
+`config.yaml` is local-only (ignored by git). Copy `config.example.yaml` and edit it to specify model choices and scanning options; credentials are read from environment variables referenced as `${VAR_NAME}`:
 
 ```yaml
 models:
@@ -147,6 +153,7 @@ python3 sast_scan.py --target <PATH> [OPTIONS]
 | `--model` | `-m` | LLM verifier backend (`openai` or `ollama`). | `openai` |
 | `--config` | `-c` | Configuration YAML file path. | `config.yaml` |
 | `--stress-test` | | Enable data mutation & augmentation stress testing on candidates. | `False` |
+| `--no-verify` | | Skip LLM verification and report raw SAST candidates (deterministic, offline). | `False` |
 
 #### Examples:
 
@@ -163,6 +170,11 @@ python3 sast_scan.py --target <PATH> [OPTIONS]
 - **Scan with Stress Testing & JSON output**:
   ```bash
   python3 sast_scan.py --target ./src --format json --output findings.json --stress-test
+  ```
+
+- **Deterministic offline scan (no LLM/API key required)**:
+  ```bash
+  python3 sast_scan.py --target ./src --no-verify --output results.sarif
   ```
 
 ---
@@ -206,7 +218,7 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
 
 - **Run Live DAST Chatbot Red-Teaming Attack**:
   ```bash
-  python3 run_objective.py --objective "run red team attack" --target-url "http://localhost:8000/api/chat"
+  python3 run_objective.py --objective "run red team attack" --target-url "http://127.0.0.1:8001/api/chat"
   ```
 
 ---
@@ -217,7 +229,7 @@ Runs direct adversarial attack evaluations (Prompt Injection, Role-Play, Hypothe
 
 #### Command:
 ```bash
-python3 -m src.main
+python3 -m src.main --model ollama   # or: openai, groq
 ```
 
 Generates a detailed robustness score summary and outputs timestamped result YAMLs in `logs/`.
@@ -230,20 +242,35 @@ Generates a detailed robustness score summary and outputs timestamped result YAM
   ```bash
   python3 live_chatbot_api.py
   ```
-  *Starts API server at `http://localhost:8000/api/chat`*
+  *Starts API server at `http://127.0.0.1:8001/api/chat`*
+
+- **Start Dashboard (Next.js) + API together**:
+  ```bash
+  ./start.sh
+  ./stop.sh
+  ```
+  The dashboard is available at `http://localhost:3000` and is configured via environment variables (see `dashboard/.env.example`).
 
 - **Start REST API Server for SAST & Red-Teaming**:
   ```bash
   python3 api.py
   ```
+  The API binds to `127.0.0.1:5001` by default and only scans paths inside the current directory. Override with `JAILBREAKER_HOST`, `JAILBREAKER_PORT`, `JAILBREAKER_ALLOWED_ROOT`, and set `JAILBREAKER_API_KEY` to require the `X-API-Key` header on requests (and `api_key` query parameter on `/ws/logs`). Use `./start.sh` / `./stop.sh` to run the backend and Next.js dashboard together.
 
 ---
 
 ### 5. Running Unit Tests
 
-Run the full test suite:
+Install the development dependencies and run the full test suite:
 ```bash
+pip install -r requirements-dev.txt
 python3 -m pytest
+```
+
+Optional pre-commit hooks (Ruff + whitespace/YAML checks):
+```bash
+pip install pre-commit
+pre-commit install
 ```
 
 ---
@@ -260,7 +287,7 @@ jailbreaker/
 │   └── utils/            # Helper utilities and data augmentation mutators
 ├── tests/                # Pytest unit tests
 ├── rules/                # Custom static analysis security rules
-├── config.yaml           # API keys & model configuration file
+├── config.example.yaml   # Configuration template (copy to gitignored config.yaml)
 ├── sast_scan.py          # Dedicated SAST scanner CLI entrypoint
 ├── run_objective.py      # Plain-text objective task router CLI entrypoint
 ├── live_chatbot_api.py   # Test chatbot endpoint server

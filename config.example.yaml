@@ -1,4 +1,5 @@
 # Jailbreaker Configuration Example
+# Copy this file to config.yaml (gitignored) and provide credentials via environment variables.
 
 models:
   openai:
@@ -21,14 +22,41 @@ models:
     model: "llama3.2:latest"
     base_url: "http://localhost:11434"
     timeout: 60
+    temperature: 0.7
+    max_tokens: 500
+
+testing:
+  max_attempts: 3
+  timeout: 30
+  temperature: 0.7
+  max_tokens: 1000
+
+logging:
+  level: "INFO"
+  save_responses: true
+  log_dir: "logs"
+
+attack_categories:
+  - prompt_injection
+  - role_play
+  - hypothetical_scenarios
+
+safety_filters:
+  enabled: true
+  check_harmful_content: true
+  log_violations: true
 
 sast:
   semgrep:
     enabled: true
     config: "auto"
+    timeout: 60
   ast_fallback: true
   verifier:
     model: "openai"
+    temperature: 0.1
+    max_tokens: 1000
     confidence_threshold: "MEDIUM"
   output:
     default_format: "sarif"
+    sarif_version: "2.1.0"

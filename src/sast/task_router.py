@@ -4,6 +4,7 @@ Maps natural language objective instructions to evaluation routines.
 """
 
 import logging
+import re
 from typing import Dict, Any, Callable, List, Optional
 
 logger = logging.getLogger(__name__)
@@ -38,18 +39,18 @@ class ObjectiveTaskRouter:
         """
         instruction_lower = instruction.lower()
         matched_routines = []
-        
+
         for name, info in self._routines.items():
-            for kw in info["keywords"]:
-                if kw in instruction_lower:
-                    matched_routines.append(name)
-                    break
-                    
-        # Default to SAST scan if no explicit match found
-        if not matched_routines and "sast_scan" in self._routines:
-            matched_routines.append("sast_scan")
-            
+            if any(self._keyword_matches(kw, instruction_lower) for kw in info["keywords"]):
+                matched_routines.append(name)
+
         return matched_routines
+
+    @staticmethod
+    def _keyword_matches(keyword: str, instruction_lower: str) -> bool:
+        """Match a keyword as a whole word or phrase, not as a substring."""
+        pattern = r"\b" + re.escape(keyword.lower()) + r"\b"
+        return re.search(pattern, instruction_lower) is not None
 
     async def execute_instruction(self, instruction: str, target_path: str, context: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """
@@ -70,9 +71,16 @@ class ObjectiveTaskRouter:
                 logger.error(f"Error executing routine {routine_name}: {e}")
                 results[routine_name] = {"error": str(e)}
                 
+        message = ""
+        if not matched:
+            available = ", ".join(sorted(self._routines)) or "none"
+            message = f"No routine matched this instruction. Available routines: {available}"
+            logger.info(message)
+
         return {
             "instruction": instruction,
             "target": target_path,
             "routines_executed": matched,
-            "results": results
+            "results": results,
+            "message": message,
         }

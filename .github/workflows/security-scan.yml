@@ -34,8 +34,12 @@ jobs:
       env:
         GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       run: |
-        python sast_scan.py --target ./src --output results.sarif --model groq
-      continue-on-error: true
+        if [ -n "$GROQ_API_KEY" ]; then
+          python sast_scan.py --target ./src --output results.sarif --model groq
+        else
+          echo "::notice::GROQ_API_KEY not configured; running deterministic AST scan without LLM verification."
+          python sast_scan.py --target ./src --output results.sarif --no-verify
+        fi
 
     - name: Ensure SARIF File Exists
       run: |

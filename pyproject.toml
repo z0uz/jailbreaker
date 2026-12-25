@@ -1,0 +1,26 @@
+# Tooling configuration for Jailbreaker (Python dependencies live in requirements*.txt)
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 127
+target-version = "py39"
+exclude = ["dashboard", ".venv", "venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.9"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = true
+files = ["src", "api.py", "sast_scan.py", "run_objective.py"]
+
+[tool.coverage.run]
+source = ["src"]
+omit = ["src/main.py"]

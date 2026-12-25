@@ -6,10 +6,12 @@ from typing import Dict, Any
 from .task_router import ObjectiveTaskRouter
 from .sast_runner import SASTRunner
 from .stress_tester import PipelineStressTester
-from .llm_verifier import LLMVerifier
 from ..evaluation.metrics import SecurityMetrics
 from .log_analyzer import LogAnalyzer
 from ..attacks.red_teamer import RedTeamer
+from .sca_scanner import SCAScanner
+from .taint_analyzer import InterproceduralTaintAnalyzer
+from .log_tailer import MITRELogMonitor
 
 # Global router instance
 default_router = ObjectiveTaskRouter()
@@ -107,10 +109,11 @@ async def red_team_routine(target_path: str, context: Dict[str, Any]) -> Dict[st
         
     teamer = RedTeamer(target_url=target_url, verifier=verifier)
     findings = await teamer.execute_attacks()
-    
-from .sca_scanner import SCAScanner
-from .taint_analyzer import InterproceduralTaintAnalyzer
-from .log_tailer import MITRELogMonitor
+    return {
+        "routine": "red_team",
+        "findings_count": len(findings),
+        "findings": findings,
+    }
 
 @default_router.register_routine(
     name="sca_scan",

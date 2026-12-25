@@ -4,13 +4,15 @@ Scans project dependency manifests (e.g. requirements.txt, package.json)
 for known CVE vulnerabilities using the Open Source Vulnerabilities (OSV) API.
 """
 
-import os
 import json
 import logging
+import re
 import urllib.request
 import urllib.error
 from pathlib import Path
 from typing import List, Dict, Any, Optional
+
+from .paths import matching_files
 
 logger = logging.getLogger(__name__)
 
@@ -27,12 +29,18 @@ class SCAScanner:
         findings = []
 
         # 1. Python requirements.txt
-        req_files = list(self.target_path.glob("**/requirements*.txt")) if self.target_path.is_dir() else ([self.target_path] if "requirements" in self.target_path.name else [])
+        if self.target_path.is_dir():
+            req_files = list(matching_files(self.target_path, "**/requirements*.txt"))
+        else:
+            req_files = [self.target_path] if "requirements" in self.target_path.name else []
         for req_file in req_files:
             findings.extend(self._scan_requirements_file(req_file))
 
-        # 2. Node.js package.json / package-lock.json
-        pkg_files = list(self.target_path.glob("**/package.json")) if self.target_path.is_dir() else ([self.target_path] if "package.json" in self.target_path.name else [])
+        # 2. Node.js package.json
+        if self.target_path.is_dir():
+            pkg_files = list(matching_files(self.target_path, "**/package.json"))
+        else:
+            pkg_files = [self.target_path] if self.target_path.name == "package.json" else []
         for pkg_file in pkg_files:
             findings.extend(self._scan_package_json(pkg_file))
 
@@ -80,8 +88,8 @@ class SCAScanner:
             deps = {**data.get("dependencies", {}), **data.get("devDependencies", {})}
 
             for pkg_name, version_str in deps.items():
-                clean_ver = version_str.strip("^~>=<")
-                if clean_ver and clean_ver[0].isdigit():
+                clean_ver = self._parse_npm_version(str(version_str))
+                if clean_ver:
                     cves = self._query_osv("npm", pkg_name, clean_ver)
                     for cve in cves:
                         findings.append({
@@ -102,6 +110,12 @@ class SCAScanner:
             logger.error(f"Error parsing package.json {file_path}: {e}")
 
         return findings
+
+    @staticmethod
+    def _parse_npm_version(version_str: str) -> Optional[str]:
+        """Return the first semver in an npm range, ignoring range operators."""
+        match = re.search(r"(\d+\.\d+\.\d+)", version_str)
+        return match.group(1) if match else None
 
     def _parse_requirement_line(self, line: str) -> tuple[Optional[str], Optional[str]]:
         """Parse package name and pinned version from a requirement line."""

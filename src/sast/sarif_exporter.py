@@ -38,7 +38,7 @@ class SARIFExporter:
                 })
             
             rule_index = rule_indices[rule_id]
-            file_path = finding.get("file_path") or finding.get("path", "src/main.py")
+            file_path = finding.get("file_path") or finding.get("path") or "unknown"
             start_line = finding.get("start_line", finding.get("line_number", 1))
             end_line = finding.get("end_line", start_line)
             

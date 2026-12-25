@@ -34,22 +34,33 @@ async def main():
     parser.add_argument("--model", "-m", choices=["openai", "ollama", "groq"], default="openai", help="LLM verifier model choice")
     parser.add_argument("--config", "-c", default="config.yaml", help="Configuration file path")
     parser.add_argument("--stress-test", action="store_true", help="Enable data augmentation stress testing on findings")
+    parser.add_argument(
+        "--no-verify",
+        action="store_true",
+        help="Skip LLM verification and report raw SAST candidates (deterministic, offline)",
+    )
 
     args = parser.parse_args()
 
     config = load_config(args.config)
     
-    # Setup LLM model
-    if args.model == "openai":
-        model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
-        model = OpenAIModel(model_config)
-    elif args.model == "groq":
-        from src.models.groq_model import GroqModel
-        model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
-        model = GroqModel(model_config)
-    else:
-        model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
-        model = OllamaModel(model_config)
+    # Setup LLM model (not needed in deterministic --no-verify mode)
+    model = None
+    if not args.no_verify:
+        try:
+            if args.model == "openai":
+                model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
+                model = OpenAIModel(model_config)
+            elif args.model == "groq":
+                from src.models.groq_model import GroqModel
+                model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
+                model = GroqModel(model_config)
+            else:
+                model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
+                model = OllamaModel(model_config)
+        except ValueError as e:
+            logger.error(str(e))
+            sys.exit(2)
 
     pipeline = HybridSASTPipeline(
         model=model,
@@ -62,7 +73,8 @@ async def main():
         target_path=args.target,
         output_path=args.output,
         output_format=args.format,
-        enable_stress_test=args.stress_test
+        enable_stress_test=args.stress_test,
+        verify=not args.no_verify,
     )
 
 

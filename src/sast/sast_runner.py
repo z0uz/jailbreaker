@@ -10,6 +10,8 @@ import logging
 from pathlib import Path
 from typing import List, Dict, Any, Optional
 
+from .paths import python_files
+
 logger = logging.getLogger(__name__)
 
 class SASTRunner:
@@ -29,14 +31,28 @@ class SASTRunner:
             return []
             
         results = self._run_semgrep(target_path)
-        if results is not None:
-            return results
-            
-        if self.use_ast_fallback and (path.suffix == '.py' or path.is_dir()):
-            logger.info("Semgrep unvailable or failed. Falling back to AST scanning.")
-            return self._run_ast_scan(target_path)
-            
-        return []
+        can_ast = self.use_ast_fallback and (path.suffix == ".py" or path.is_dir())
+        if results:
+            return self._dedupe(results)
+        if can_ast:
+            if results is None:
+                logger.info("Semgrep unavailable or failed. Falling back to AST scanning.")
+            else:
+                logger.info("Semgrep reported no findings. Running AST candidate scan.")
+            return self._dedupe(self._run_ast_scan(target_path))
+        return results or []
+
+    @staticmethod
+    def _dedupe(findings: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+        seen = set()
+        unique = []
+        for finding in findings:
+            key = (finding.get("check_id"), finding.get("path"), finding.get("start_line"))
+            if key in seen:
+                continue
+            seen.add(key)
+            unique.append(finding)
+        return unique
 
     def _run_semgrep(self, target_path: str) -> Optional[List[Dict[str, Any]]]:
         """Run semgrep command line scan."""
@@ -85,7 +101,7 @@ class SASTRunner:
     def _run_ast_scan(self, target_path: str) -> List[Dict[str, Any]]:
         """Enhanced AST pattern scanner for Python target files."""
         path = Path(target_path)
-        files = [path] if path.is_file() else list(path.glob("**/*.py"))
+        files = python_files(path)
         
         findings = []
         for file_p in files:

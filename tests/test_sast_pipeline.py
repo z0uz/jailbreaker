@@ -61,6 +61,27 @@ class TestSASTPipeline(unittest.TestCase):
 
         asyncio.run(run_test())
 
+    def test_low_confidence_is_filtered(self):
+        async def run_test():
+            self.mock_model.generate_response = AsyncMock(return_value={
+                "content": json.dumps({
+                    "is_true_positive": True,
+                    "cwe_id": "CWE-95",
+                    "confidence": "LOW",
+                    "explanation": "Weak signal.",
+                    "remediation_patch": ""
+                })
+            })
+            verifier = LLMVerifier(model=self.mock_model, confidence_threshold="MEDIUM")
+            result = await verifier.verify_finding(
+                {"check_id": "eval-use", "path": "test.py", "start_line": 1, "end_line": 1, "message": "eval"},
+                "eval(x)",
+            )
+            self.assertTrue(result["model_true_positive"])
+            self.assertFalse(result["is_true_positive"])
+
+        asyncio.run(run_test())
+
     def test_sarif_exporter(self):
         exporter = SARIFExporter()
         findings = [{

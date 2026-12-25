@@ -18,7 +18,15 @@ class GroqModel(BaseModel):
         super().__init__(config)
         api_key = config.get('api_key')
         if not api_key or api_key.startswith("${"):
-            api_key = os.getenv("GROQ_API_KEY", "dummy-key-for-offline")
+            env_var = "GROQ_API_KEY"
+            if api_key and api_key.startswith("${") and api_key.endswith("}"):
+                env_var = api_key[2:-1]
+            api_key = os.getenv(env_var)
+            if not api_key:
+                raise ValueError(
+                    f"Missing Groq API key: set the {env_var} environment variable "
+                    "or configure models.groq.api_key."
+                )
 
         base_url = config.get('base_url', 'https://api.groq.com/openai/v1')
         

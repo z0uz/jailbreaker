@@ -39,16 +39,20 @@ async def main():
     args = parser.parse_args()
     config = load_config(args.config)
 
-    if args.model == "openai":
-        model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
-        model = OpenAIModel(model_config)
-    elif args.model == "groq":
-        from src.models.groq_model import GroqModel
-        model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
-        model = GroqModel(model_config)
-    else:
-        model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
-        model = OllamaModel(model_config)
+    try:
+        if args.model == "openai":
+            model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
+            model = OpenAIModel(model_config)
+        elif args.model == "groq":
+            from src.models.groq_model import GroqModel
+            model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
+            model = GroqModel(model_config)
+        else:
+            model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
+            model = OllamaModel(model_config)
+    except ValueError as e:
+        logger.error(str(e))
+        raise SystemExit(2)
 
     runner = SASTRunner()
     verifier = LLMVerifier(model=model)

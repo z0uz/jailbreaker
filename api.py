@@ -1,17 +1,18 @@
 import os
+import sys
 import json
 import asyncio
-from fastapi import FastAPI, BackgroundTasks, WebSocket, WebSocketDisconnect
-from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 import subprocess
+import threading
+import time
+from collections import defaultdict, deque
+from pathlib import Path
+from typing import Deque, Dict, Literal
 
-from fastapi import FastAPI, BackgroundTasks, WebSocket, WebSocketDisconnect, HTTPException, Security, Depends, Request
+from fastapi import FastAPI, BackgroundTasks, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel
-import subprocess
-import time
 
 app = FastAPI(title="Jailbreaker Dashboard API")
 
@@ -34,54 +35,98 @@ def verify_api_key(api_key: str = Depends(api_key_header)):
         raise HTTPException(status_code=403, detail="Invalid API Key")
     return api_key
 
-# Simple in-memory rate limiting
-request_timestamps = []
+def get_allowed_root() -> Path:
+    """Root directory that scanned targets must stay within."""
+    return Path(os.getenv("JAILBREAKER_ALLOWED_ROOT", os.getcwd())).resolve()
 
-def rate_limiter():
+# Simple in-memory, per-client rate limiting
+RATE_LIMIT = 30
+RATE_WINDOW_SECONDS = 60
+request_timestamps: Dict[str, Deque[float]] = defaultdict(deque)
+rate_limit_lock = threading.Lock()
+
+def rate_limiter(request: Request):
+    client = request.client.host if request.client else "unknown"
     now = time.time()
-    # Retain requests in the last 60 seconds
-    global request_timestamps
-    request_timestamps = [t for t in request_timestamps if now - t < 60]
-    if len(request_timestamps) >= 30:  # Max 30 requests per minute
-        raise HTTPException(status_code=429, detail="Rate limit exceeded. Max 30 requests per minute.")
-    request_timestamps.append(now)
+    with rate_limit_lock:
+        timestamps = request_timestamps[client]
+        while timestamps and now - timestamps[0] > RATE_WINDOW_SECONDS:
+            timestamps.popleft()
+        if len(timestamps) >= RATE_LIMIT:
+            raise HTTPException(
+                status_code=429,
+                detail=f"Rate limit exceeded. Max {RATE_LIMIT} requests per minute.",
+            )
+        timestamps.append(now)
 
 class ScanRequest(BaseModel):
     objective: str
     target: str = "."
     target_url: str = ""
-    model: str = "groq"
+    model: Literal["openai", "ollama", "groq"] = "groq"
 
 # Global state for connected clients to stream logs
 active_connections = []
 
 @app.websocket("/ws/logs")
 async def websocket_endpoint(websocket: WebSocket):
+    if API_KEY and websocket.query_params.get("api_key") != API_KEY:
+        await websocket.close(code=1008, reason="Invalid API Key")
+        return
     await websocket.accept()
     active_connections.append(websocket)
     try:
         while True:
             await websocket.receive_text()
     except WebSocketDisconnect:
-        active_connections.remove(websocket)
+        pass
+    finally:
+        if websocket in active_connections:
+            active_connections.remove(websocket)
 
 async def broadcast_log(message: str):
+    dead = []
     for connection in active_connections:
         try:
             await connection.send_text(message)
         except Exception:
-            pass
+            dead.append(connection)
+    for connection in dead:
+        if connection in active_connections:
+            active_connections.remove(connection)
 
-async def run_scan_task(req: ScanRequest):
-    import sys
-    cmd = [sys.executable, "run_objective.py", "--objective", req.objective, "--model", req.model]
+def resolve_target_path(target: str) -> Path:
+    """Resolve a requested scan target and ensure it stays inside the allowed root."""
+    allowed_root = get_allowed_root()
+    candidate = Path(target)
+    if not candidate.is_absolute():
+        candidate = allowed_root / candidate
+    resolved = candidate.resolve()
+    if not resolved.is_relative_to(allowed_root):
+        raise HTTPException(
+            status_code=400,
+            detail="Target path is outside the allowed scan root.",
+        )
+    return resolved
+
+async def run_scan_task(req: ScanRequest, target_path: str):
+    cmd = [
+        sys.executable,
+        "run_objective.py",
+        "--objective",
+        req.objective,
+        "--model",
+        req.model,
+        "--target",
+        target_path,
+        "--output",
+        "results.sarif",
+    ]
     if req.target_url:
         cmd.extend(["--target-url", req.target_url])
-    else:
-        cmd.extend(["--target", req.target])
-        
+
     await broadcast_log(f"Starting scan with command: {' '.join(cmd)}\n")
-    
+
     process = await asyncio.create_subprocess_exec(
         *cmd,
         stdout=subprocess.PIPE,
@@ -92,17 +137,18 @@ async def run_scan_task(req: ScanRequest):
         line = await process.stdout.readline()
         if not line:
             break
-        await broadcast_log(line.decode('utf-8'))
-        
+        await broadcast_log(line.decode('utf-8', errors="replace"))
+
     await process.wait()
     await broadcast_log(f"\n--- Scan Complete (Exit Code: {process.returncode}) ---\n")
 
 @app.post("/api/scan", dependencies=[Depends(verify_api_key), Depends(rate_limiter)])
 async def start_scan(request: ScanRequest, background_tasks: BackgroundTasks):
-    background_tasks.add_task(run_scan_task, request)
+    target_path = resolve_target_path(request.target)
+    background_tasks.add_task(run_scan_task, request, str(target_path))
     return {"status": "Scan started in background"}
 
-@app.get("/api/results")
+@app.get("/api/results", dependencies=[Depends(verify_api_key)])
 def get_results():
     sarif_path = "results.sarif"
     if not os.path.exists(sarif_path):
@@ -116,4 +162,6 @@ def get_results():
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run(app, host="0.0.0.0", port=5001)
+    host = os.getenv("JAILBREAKER_HOST", "127.0.0.1")
+    port = int(os.getenv("JAILBREAKER_PORT", "5001"))
+    uvicorn.run(app, host=host, port=port)

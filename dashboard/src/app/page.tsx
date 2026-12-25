@@ -2,20 +2,29 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
 import { CheckCircle2, AlertCircle, Terminal, Activity, Wifi, WifiOff } from 'lucide-react';
 
-const API_PORT = 5001;
+const API_PORT = process.env.NEXT_PUBLIC_API_PORT || "5001";
+const API_URL = (process.env.NEXT_PUBLIC_API_URL || "").replace(/\/$/, "");
+const API_KEY = process.env.NEXT_PUBLIC_JAILBREAKER_API_KEY || "";
 
 function getApiBase() {
   if (typeof window === 'undefined') return '';
-  return `http://${window.location.hostname}:${API_PORT}`;
+  if (API_URL) return API_URL;
+  return `${window.location.protocol}//${window.location.hostname}:${API_PORT}`;
 }
 
 function getWsBase() {
   if (typeof window === 'undefined') return '';
-  return `ws://${window.location.hostname}:${API_PORT}`;
+  if (API_URL) return API_URL.replace(/^http/i, 'ws');
+  const wsScheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+  return `${wsScheme}://${window.location.hostname}:${API_PORT}`;
+}
+
+function getAuthHeaders(): Record<string, string> {
+  return API_KEY ? { "X-API-Key": API_KEY } : {};
 }
 
 export default function Home() {
-  const [objective, setObjective] = useState("jailbreak");
+  const [objective, setObjective] = useState("run static scan");
   const [target, setTarget] = useState(".");
   const [targetUrl, setTargetUrl] = useState("http://localhost:11434/api/generate");
   const [model, setModel] = useState("groq");
@@ -40,7 +49,10 @@ export default function Home() {
   // Health check: ping the backend every 10 seconds
   const checkBackend = useCallback(async () => {
     try {
-      const res = await fetch(`${getApiBase()}/api/results`, { signal: AbortSignal.timeout(3000) });
+      const res = await fetch(`${getApiBase()}/api/results`, {
+        headers: getAuthHeaders(),
+        signal: AbortSignal.timeout(3000),
+      });
       if (res.ok) {
         setBackendStatus('online');
       } else {
@@ -61,7 +73,10 @@ export default function Home() {
   useEffect(() => {
     const loadResults = async () => {
       try {
-        const res = await fetch(`${getApiBase()}/api/results`, { signal: AbortSignal.timeout(3000) });
+        const res = await fetch(`${getApiBase()}/api/results`, {
+          headers: getAuthHeaders(),
+          signal: AbortSignal.timeout(3000),
+        });
         if (res.ok) {
           const data = await res.json();
           if (data?.runs?.[0]?.results?.length > 0) {
@@ -89,7 +104,8 @@ export default function Home() {
       wsRef.current.close();
     }
 
-    const ws = new WebSocket(`${getWsBase()}/ws/logs`);
+    const wsQuery = API_KEY ? `?api_key=${encodeURIComponent(API_KEY)}` : "";
+    const ws = new WebSocket(`${getWsBase()}/ws/logs${wsQuery}`);
     wsRef.current = ws;
 
     ws.onopen = () => {
@@ -114,7 +130,7 @@ export default function Home() {
     try {
       const res = await fetch(`${getApiBase()}/api/scan`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ objective, target, target_url: targetUrl, model }),
       });
       if (!res.ok) {
@@ -128,7 +144,7 @@ export default function Home() {
 
   const fetchResults = async () => {
     try {
-      const res = await fetch(`${getApiBase()}/api/results`);
+      const res = await fetch(`${getApiBase()}/api/results`, { headers: getAuthHeaders() });
       const data = await res.json();
       setResults(data);
     } catch (e) {
@@ -205,6 +221,7 @@ export default function Home() {
                 className="w-full bg-[#111113] border border-neutral-800 rounded-lg px-4 py-2.5 text-sm text-neutral-200 focus:outline-none focus:border-purple-500/50 transition-all appearance-none cursor-pointer"
               >
                 <option value="groq">Groq (Cloud)</option>
+                <option value="openai">OpenAI</option>
                 <option value="ollama">Ollama (Local)</option>
               </select>
             </div>

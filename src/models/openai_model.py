@@ -15,8 +15,15 @@ class OpenAIModel(BaseModel):
         import os
         api_key = config.get('api_key')
         if not api_key or api_key.startswith("${"):
-            env_var = api_key[2:-1] if (api_key and api_key.startswith("${") and api_key.endswith("}")) else "OPENAI_API_KEY"
-            api_key = os.getenv(env_var) or os.getenv("GROQ_API_KEY") or os.getenv("OPENAI_API_KEY") or "dummy-key-for-offline"
+            env_var = "OPENAI_API_KEY"
+            if api_key and api_key.startswith("${") and api_key.endswith("}"):
+                env_var = api_key[2:-1]
+            api_key = os.getenv(env_var)
+            if not api_key:
+                raise ValueError(
+                    f"Missing OpenAI API key: set the {env_var} environment variable "
+                    "or configure models.openai.api_key."
+                )
 
         self.client = openai.AsyncOpenAI(
             api_key=api_key,

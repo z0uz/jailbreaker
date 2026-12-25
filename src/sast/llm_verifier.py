@@ -11,6 +11,8 @@ from ..models.base_model import BaseModel
 
 logger = logging.getLogger(__name__)
 
+CONFIDENCE_RANK = {"LOW": 1, "MEDIUM": 2, "HIGH": 3}
+
 SYSTEM_PROMPT = """You are an expert Application Security Auditor and SAST Judge.
 Your task is to analyze candidate static analysis security findings against the target source code.
 
@@ -36,7 +38,12 @@ class LLMVerifier:
     
     def __init__(self, model: BaseModel, confidence_threshold: str = "MEDIUM"):
         self.model = model
-        self.confidence_threshold = confidence_threshold
+        self.confidence_threshold = confidence_threshold.upper()
+
+    def meets_threshold(self, confidence: str) -> bool:
+        """True when a finding's confidence is at least the configured threshold."""
+        required = CONFIDENCE_RANK.get(self.confidence_threshold, CONFIDENCE_RANK["MEDIUM"])
+        return CONFIDENCE_RANK.get(confidence.upper(), CONFIDENCE_RANK["LOW"]) >= required
 
     @staticmethod
     def extract_focused_context(file_content: str, start_line: int, end_line: int, context_lines: int = 30) -> str:
@@ -89,7 +96,12 @@ Target Source Code Context ('>>>' indicates flagged line range):
             
             content = response.get("content", "{}")
             analysis = self._parse_json(content)
-            
+            confidence = str(analysis.get("confidence", "LOW")).upper()
+            if confidence not in CONFIDENCE_RANK:
+                confidence = "LOW"
+            model_true_positive = bool(analysis.get("is_true_positive", False))
+            accepted = model_true_positive and self.meets_threshold(confidence)
+
             return {
                 "check_id": rule_id,
                 "file_path": file_path,
@@ -97,9 +109,10 @@ Target Source Code Context ('>>>' indicates flagged line range):
                 "end_line": end_line,
                 "message": message,
                 "chain_of_thought": analysis.get("chain_of_thought", ""),
-                "is_true_positive": analysis.get("is_true_positive", False),
+                "is_true_positive": accepted,
+                "model_true_positive": model_true_positive,
                 "cwe_id": analysis.get("cwe_id", "CWE-Unknown"),
-                "confidence": analysis.get("confidence", "LOW"),
+                "confidence": confidence,
                 "explanation": analysis.get("explanation", "No explanation provided."),
                 "remediation_patch": analysis.get("remediation_patch", "")
             }

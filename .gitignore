@@ -5,6 +5,10 @@
 *.pem
 *.key
 *.crt
+config.yaml
+
+# Local service PID files
+.jailbreaker_*.pid
 
 # Python & Pytest
 __pycache__/

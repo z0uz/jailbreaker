@@ -4,7 +4,7 @@ Unit tests for Objective Task Router module.
 
 import unittest
 import asyncio
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, patch
 
 from src.sast.task_router import ObjectiveTaskRouter
 from src.sast.routines import default_router
@@ -55,6 +55,33 @@ class TestTaskRouter(unittest.TestCase):
         self.assertIn("sast_scan", routine_names)
         self.assertIn("stress_test", routine_names)
         self.assertIn("metrics_evaluation", routine_names)
+
+    def test_keyword_does_not_match_inside_another_word(self):
+        matched = default_router.route_instruction("please catalog the project files")
+        self.assertNotIn("audit_logs", matched)
+        self.assertNotIn("mitre_log_audit", matched)
+
+    def test_unmatched_instruction_does_not_scan(self):
+        matched = default_router.route_instruction("hello there")
+        self.assertEqual(matched, [])
+
+    def test_red_team_routine_returns_findings(self):
+        async def run_test():
+            from src.sast.routines import red_team_routine
+
+            with patch("src.sast.routines.RedTeamer") as mocked:
+                mocked.return_value.execute_attacks = AsyncMock(
+                    return_value=[{"check_id": "dast.redteam"}]
+                )
+                result = await red_team_routine(
+                    ".",
+                    {"target_url": "http://127.0.0.1:9", "verifier": object()},
+                )
+
+            self.assertEqual(result["findings_count"], 1)
+            self.assertEqual(result["findings"][0]["check_id"], "dast.redteam")
+
+        asyncio.run(run_test())
 
 if __name__ == '__main__':
     unittest.main()

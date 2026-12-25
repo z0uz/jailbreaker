@@ -15,6 +15,9 @@ def test_sca_requirement_parser():
     pkg, ver = scanner._parse_requirement_line("requests==2.25.1; python_version >= '3.6'")
     assert pkg == "requests"
     assert ver == "2.25.1"
+    assert scanner._parse_npm_version(">=1.2.3 <2.0.0") == "1.2.3"
+    assert scanner._parse_npm_version("^4.17.21") == "4.17.21"
+    assert scanner._parse_npm_version("latest") is None
 
 def test_taint_analyzer(tmp_path):
     # Create test Python file with dataflow: input() -> eval()

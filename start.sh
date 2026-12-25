@@ -4,9 +4,15 @@ echo "🛡️ Starting Jailbreaker Framework..."
 # Ensure logs directory exists
 mkdir -p app_logs
 
+PYTHON_BIN="${PYTHON_BIN:-python3}"
+
 # Start FastAPI backend with nohup so it persists
 echo "Starting Backend API (port 5001)..."
-nohup /home/zouz/miniconda3/bin/python api.py > app_logs/api.log 2>&1 &
+if command -v setsid >/dev/null 2>&1; then
+    setsid "$PYTHON_BIN" api.py > app_logs/api.log 2>&1 &
+else
+    nohup "$PYTHON_BIN" api.py > app_logs/api.log 2>&1 &
+fi
 API_PID=$!
 echo $API_PID > .jailbreaker_api.pid
 
@@ -15,11 +21,15 @@ sleep 2
 
 # Start Next.js frontend with nohup
 echo "Starting Frontend Dashboard (port 3000)..."
-cd dashboard
-nohup npm run dev > ../app_logs/dashboard.log 2>&1 &
-FRONTEND_PID=$!
-cd ..
-echo $FRONTEND_PID > .jailbreaker_frontend.pid
+(
+    cd dashboard
+    if command -v setsid >/dev/null 2>&1; then
+        setsid npm run dev > ../app_logs/dashboard.log 2>&1 &
+    else
+        nohup npm run dev > ../app_logs/dashboard.log 2>&1 &
+    fi
+    echo $! > ../.jailbreaker_frontend.pid
+)
 
 echo ""
 echo "✅ Jailbreaker is now running in the background!"
