@@ -7,14 +7,17 @@ import threading
 import time
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import Deque, Dict, List, Literal
+from typing import Deque, Dict, List, Literal, Optional
 
 from fastapi import FastAPI, BackgroundTasks, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security.api_key import APIKeyHeader
 from pydantic import BaseModel
 
+from src.scan_history import ScanHistory
+
 app = FastAPI(title="Jailbreaker Dashboard API")
+history = ScanHistory()
 
 # Restricted CORS origins (allowed origins configured via env or localhost defaults)
 ALLOWED_ORIGINS = os.getenv("ALLOWED_ORIGINS", "http://localhost:3000,http://127.0.0.1:3000").split(",")
@@ -109,7 +112,9 @@ def resolve_target_path(target: str) -> Path:
         )
     return resolved
 
-async def run_scan_task(req: ScanRequest, target_path: str):
+async def run_scan_task(req: ScanRequest, target_path: str, scan_id: Optional[int] = None):
+    if scan_id is not None:
+        history.update_scan(scan_id, "running")
     cmd = [
         sys.executable,
         "run_objective.py",
@@ -127,30 +132,65 @@ async def run_scan_task(req: ScanRequest, target_path: str):
 
     await broadcast_log(f"Starting scan with command: {' '.join(cmd)}\n")
 
-    process = await asyncio.create_subprocess_exec(
-        *cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT
-    )
+    try:
+        process = await asyncio.create_subprocess_exec(
+            *cmd,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT
+        )
+        stdout = process.stdout
+        if stdout is None:
+            raise RuntimeError("No subprocess output stream")
+        while True:
+            line = await stdout.readline()
+            if not line:
+                break
+            await broadcast_log(line.decode('utf-8', errors="replace"))
 
-    stdout = process.stdout
-    if stdout is None:
-        await broadcast_log("\n--- Scan Error: no subprocess output stream ---\n")
-        return
-    while True:
-        line = await stdout.readline()
-        if not line:
-            break
-        await broadcast_log(line.decode('utf-8', errors="replace"))
-
-    await process.wait()
-    await broadcast_log(f"\n--- Scan Complete (Exit Code: {process.returncode}) ---\n")
+        await process.wait()
+        exit_code = process.returncode
+        if scan_id is not None:
+            results_json = None
+            try:
+                if os.path.exists("results.sarif"):
+                    with open("results.sarif", "r", encoding="utf-8") as f:
+                        results_json = f.read()
+            except OSError:
+                results_json = None
+            history.update_scan(
+                scan_id,
+                "completed" if exit_code == 0 else "failed",
+                exit_code=exit_code,
+                results_json=results_json,
+            )
+        await broadcast_log(f"\n--- Scan Complete (Exit Code: {exit_code}) ---\n")
+    except Exception as exc:
+        if scan_id is not None:
+            history.update_scan(scan_id, "failed", exit_code=1)
+        await broadcast_log(f"\n--- Scan Error: {exc} ---\n")
 
 @app.post("/api/scan", dependencies=[Depends(verify_api_key), Depends(rate_limiter)])
 async def start_scan(request: ScanRequest, background_tasks: BackgroundTasks):
     target_path = resolve_target_path(request.target)
-    background_tasks.add_task(run_scan_task, request, str(target_path))
-    return {"status": "Scan started in background"}
+    scan_id = history.create_scan(
+        objective=request.objective,
+        target=str(target_path),
+        target_url=request.target_url,
+        model=request.model,
+    )
+    background_tasks.add_task(run_scan_task, request, str(target_path), scan_id)
+    return {"status": "Scan started in background", "scan_id": scan_id}
+
+@app.get("/api/scans", dependencies=[Depends(verify_api_key)])
+def list_scans(limit: int = 50):
+    return {"scans": history.list_scans(limit=limit)}
+
+@app.get("/api/scans/{scan_id}", dependencies=[Depends(verify_api_key)])
+def get_scan(scan_id: int):
+    scan = history.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return scan
 
 @app.get("/api/results", dependencies=[Depends(verify_api_key)])
 def get_results():

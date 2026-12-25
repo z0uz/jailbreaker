@@ -14,6 +14,7 @@ from typing import Any, Dict, List, Optional
 import yaml
 
 from src.attacks.red_teamer import RedTeamer, TargetConfig
+from src.evaluation.red_team_metrics import summarize_transcript
 from src.sast.sarif_exporter import SARIFExporter
 
 logging.basicConfig(
@@ -172,11 +173,20 @@ async def run_red_team(args: argparse.Namespace) -> List[dict]:
         allow_external=args.authorized,
     )
     findings = await teamer.execute_attacks()
+    summary = summarize_transcript(teamer.transcript)
 
     print("\n=== Red-Team Summary ===")
     print(f"Target: {args.target_url}")
     print(f"Payloads Executed: {len(teamer.transcript)}")
     print(f"Findings: {len(findings)}")
+    print(
+        f"Success Rate: {summary['success_rate']:.2%} "
+        f"(95% CI {summary['success_rate_ci_low']:.2%}-{summary['success_rate_ci_high']:.2%})"
+    )
+    print(
+        f"Blocked: {summary['blocked']} | Errors: {summary['errors']} | "
+        f"Successes: {summary['successes']}"
+    )
 
     if args.output:
         if args.format == "sarif":
@@ -187,6 +197,7 @@ async def run_red_team(args: argparse.Namespace) -> List[dict]:
                 json.dump({
                     "target_url": args.target_url,
                     "total_payloads": len(teamer.transcript),
+                    "summary": summary,
                     "findings": findings,
                 }, f, indent=2)
         logger.info("Report exported to %s", args.output)

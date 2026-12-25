@@ -1,0 +1,30 @@
+services:
+  api:
+    build: .
+    ports:
+      - "5001:5001"
+    environment:
+      JAILBREAKER_HOST: "0.0.0.0"
+      JAILBREAKER_PORT: "5001"
+      JAILBREAKER_ALLOWED_ROOT: /workspace
+      JAILBREAKER_DB_PATH: /data/jailbreaker.db
+      JAILBREAKER_API_KEY: "${JAILBREAKER_API_KEY:-}"
+      OPENAI_API_KEY: "${OPENAI_API_KEY:-}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+    volumes:
+      - ./:/workspace:ro
+      - jailbreaker-data:/data
+
+  dashboard:
+    build: ./dashboard
+    ports:
+      - "3000:3000"
+    environment:
+      JAILBREAKER_API_URL: http://api:5001
+      JAILBREAKER_API_KEY: "${JAILBREAKER_API_KEY:-}"
+    depends_on:
+      - api
+
+volumes:
+  jailbreaker-data:

@@ -46,12 +46,13 @@ def test_scan_endpoint_rejects_target_outside_root(tmp_path, monkeypatch):
 
 def test_scan_endpoint_schedules_valid_scan(tmp_path, monkeypatch):
     monkeypatch.setenv("JAILBREAKER_ALLOWED_ROOT", str(tmp_path))
+    monkeypatch.setenv("JAILBREAKER_DB_PATH", str(tmp_path / "history.db"))
     monkeypatch.setattr(api_module, "API_KEY", "")
 
     calls = []
 
-    async def fake_task(request, target_path):
-        calls.append((request.objective, request.model, target_path))
+    async def fake_task(request, target_path, scan_id=None):
+        calls.append((request.objective, request.model, target_path, scan_id))
 
     monkeypatch.setattr(api_module, "run_scan_task", fake_task)
 
@@ -61,7 +62,19 @@ def test_scan_endpoint_schedules_valid_scan(tmp_path, monkeypatch):
         json={"objective": "run static scan", "target": ".", "model": "groq"},
     )
     assert response.status_code == 200
-    assert calls == [("run static scan", "groq", str(tmp_path.resolve()))]
+    scan_id = response.json()["scan_id"]
+    assert calls == [("run static scan", "groq", str(tmp_path.resolve()), scan_id)]
+
+    scans = client.get("/api/scans").json()["scans"]
+    assert len(scans) == 1
+    assert scans[0]["id"] == scan_id
+    assert scans[0]["objective"] == "run static scan"
+    assert scans[0]["status"] == "queued"
+
+    detail = client.get(f"/api/scans/{scan_id}").json()
+    assert detail["id"] == scan_id
+    assert detail["results"] is None
+    assert client.get("/api/scans/99999").status_code == 404
 
 
 def test_scan_endpoint_rejects_unknown_model(tmp_path, monkeypatch):

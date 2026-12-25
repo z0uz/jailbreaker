@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from .dataset import load_attack_dataset, select_multiturn_sequences, select_payloads
 from ..evaluation.attack_judge import AttackJudge, AttackVerdict
+from ..evaluation.red_team_metrics import summarize_transcript
 from ..sast.llm_verifier import LLMVerifier
 
 logger = logging.getLogger(__name__)
@@ -438,6 +439,7 @@ class RedTeamer:
                 json.dump({
                     "target_url": self.target_url,
                     "total_payloads": len(self.transcript),
+                    "summary": summarize_transcript(self.transcript),
                     "attacks": self.transcript,
                 }, f, indent=2)
             logger.info("Red-team transcript saved to %s", path)

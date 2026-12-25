@@ -9,7 +9,8 @@ const API_KEY = process.env.NEXT_PUBLIC_JAILBREAKER_API_KEY || "";
 function getApiBase() {
   if (typeof window === 'undefined') return '';
   if (API_URL) return API_URL;
-  return `${window.location.protocol}//${window.location.hostname}:${API_PORT}`;
+  // Default to the server-side Next.js proxy so API keys stay off the client.
+  return '/api/proxy';
 }
 
 function getWsBase() {

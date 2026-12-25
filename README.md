@@ -277,7 +277,27 @@ Generates a detailed robustness score summary and outputs timestamped result YAM
   ```bash
   python3 api.py
   ```
-  The API binds to `127.0.0.1:5001` by default and only scans paths inside the current directory. Override with `JAILBREAKER_HOST`, `JAILBREAKER_PORT`, `JAILBREAKER_ALLOWED_ROOT`, and set `JAILBREAKER_API_KEY` to require the `X-API-Key` header on requests (and `api_key` query parameter on `/ws/logs`). Use `./start.sh` / `./stop.sh` to run the backend and Next.js dashboard together.
+  The API binds to `127.0.0.1:5001` by default and only scans paths inside the current directory. Override with `JAILBREAKER_HOST`, `JAILBREAKER_PORT`, `JAILBREAKER_ALLOWED_ROOT`, `JAILBREAKER_DB_PATH` (SQLite scan history, default `app_logs/jailbreaker.db`), and set `JAILBREAKER_API_KEY` to require the `X-API-Key` header on requests (and `api_key` query parameter on `/ws/logs`). Scan jobs and results are persisted and exposed via `GET /api/scans` and `GET /api/scans/{id}`. Use `./start.sh` / `./stop.sh` to run the backend and Next.js dashboard together.
+
+### Docker Compose
+
+Run the API and dashboard together with Docker:
+
+```bash
+# optional: export GROQ_API_KEY / OPENAI_API_KEY / JAILBREAKER_API_KEY first
+docker compose up --build
+```
+
+- Dashboard: `http://localhost:3000`
+- API: `http://localhost:5001`
+- The dashboard's Next.js server proxies REST calls to the API and attaches `JAILBREAKER_API_KEY` server-side (see `dashboard/.env.example`).
+- The repository is mounted read-only at `/workspace` inside the API container and scan history is stored in the `jailbreaker-data` volume.
+
+Build images manually if needed:
+```bash
+docker build -t jailbreaker-api .
+docker build -t jailbreaker-dashboard ./dashboard
+```
 
 ---
 
