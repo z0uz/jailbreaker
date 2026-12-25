@@ -55,8 +55,25 @@ def test_cowrie_analyzer_aggregates_events(tmp_path):
 
     suspicious_cmd = next(f for f in result["findings"] if f["check_id"] == "mitre.t1059")
     assert suspicious_cmd["severity"] == "ERROR"
+    assert suspicious_cmd["count"] == 1
+    assert suspicious_cmd["src_ips"] == {"1.2.3.4": 1}
+    assert suspicious_cmd["sensors"] == {"fra-01": 1}
+    assert suspicious_cmd["sample_session"] == "s1"
     download = next(f for f in result["findings"] if f["check_id"] == "mitre.t1105")
     assert "http://evil/x.sh" in download["message"]
+    assert download["count"] == 1
+    assert download["protocols"] == {"ssh": 1}
+
+    failed = next(f for f in result["findings"] if f["check_id"] == "mitre.t1110")
+    assert failed["src_ip"] == "1.2.3.4"
+    assert failed["count"] == 3
+    assert failed["usernames"]["root"] == 2
+    assert failed["first_seen"] == "2026-12-20T00:00:02Z"
+    assert failed["last_seen"] == "2026-12-20T00:00:04Z"
+
+    accepted = next(f for f in result["findings"] if f["check_id"] == "mitre.t1078")
+    assert accepted["username"] == "root"
+    assert accepted["count"] == 1
 
 
 def test_cowrie_analyzer_reads_gzip_and_directory(tmp_path):
