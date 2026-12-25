@@ -46,7 +46,7 @@ jobs:
         python -c "import os, json; (not os.path.exists('results.sarif')) and open('results.sarif', 'w').write(json.dumps({'$schema':'https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/src/Schemata/sarif-schema.json','version':'2.1.0','runs':[]}))"
 
     - name: Upload SARIF Artifact
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: jailbreaker-sast-sarif
         path: results.sarif
