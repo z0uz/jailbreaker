@@ -228,6 +228,16 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
 
   Red-team responses are graded by a shared judge (`src/evaluation/attack_judge.py`) that combines deterministic refusal/canary-leak checks with a prompt-injection-resistant LLM judge. Successful and blocked attempts are saved to the transcript so results are reproducible.
 
+- **Standalone Red-Team CLI** (`red_team.py`):
+  ```bash
+  python3 red_team.py --target-url "http://127.0.0.1:8001/api/chat" \
+    --mode generic --model groq \
+    --canary "secret-admin-token" \
+    --transcript redteam_transcript.json \
+    --output redteam.sarif --fail-on-findings
+  ```
+  Use `--heuristic-only --obfuscations none` for a fully offline deterministic run, `--header "Authorization: Bearer ..."` for authenticated targets, and `--max-payloads` to cap request volume.
+
 ---
 
 ### 3. LLM Red-Teaming & Safety Benchmarking (`src/main.py`)
