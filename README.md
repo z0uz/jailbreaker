@@ -283,10 +283,16 @@ Generates a detailed robustness score summary and outputs timestamped result YAM
 
 ### 5. Running Unit Tests
 
-Install the development dependencies and run the full test suite:
+Install the development dependencies and run the full test suite (with coverage):
 ```bash
 pip install -r requirements-dev.txt
-python3 -m pytest
+python3 -m pytest --cov=src
+```
+
+Lint and type-check:
+```bash
+ruff check src tests api.py red_team.py sast_scan.py run_objective.py live_chatbot_api.py mock_chatbot_api.py complex_app.py
+python3 -m mypy
 ```
 
 Optional pre-commit hooks (Ruff + whitespace/YAML checks):

@@ -17,10 +17,13 @@ Thank you for your interest in contributing!
    pip install -r requirements.txt
    ```
 
-3. **Run Unit Tests**:
-   Ensure all unit tests pass before submitting a pull request:
+3. **Run Unit Tests, Lint, and Type Checks**:
+   Ensure all checks pass before submitting a pull request:
    ```bash
-   python3 -m pytest
+   pip install -r requirements-dev.txt
+   python3 -m pytest --cov=src
+   ruff check src tests api.py red_team.py sast_scan.py run_objective.py live_chatbot_api.py mock_chatbot_api.py complex_app.py
+   python3 -m mypy
    ```
 
 4. **Submit Pull Request**:

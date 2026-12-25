@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 
 class HybridSASTPipeline:
     """Orchestrates SAST candidate retrieval -> LLM Verification -> Stress Testing -> SARIF Report Generation."""
-    
+
     def __init__(
         self,
         model: Optional[BaseModel] = None,
@@ -28,7 +28,7 @@ class HybridSASTPipeline:
         self.verifier = LLMVerifier(model=model, confidence_threshold=confidence_threshold) if model else None
         self.stress_tester = PipelineStressTester(verifier=self.verifier, runner=self.runner) if self.verifier else None
         self.exporter = SARIFExporter()
-        
+
     async def run_pipeline(
         self,
         target_path: str,
@@ -42,40 +42,42 @@ class HybridSASTPipeline:
         When ``verify`` is False, candidate findings are reported without LLM
         verification (deterministic offline mode).
         """
-        if verify and not self.verifier:
+        verifier = self.verifier
+        if verify and not verifier:
             raise ValueError("LLM verification requires a model; pass a model or set verify=False.")
 
         logger.info(f"Step 1: Running SAST candidate scan on {target_path}...")
         candidates = self._dedupe_candidates(self.runner.scan_target(target_path))
         logger.info(f"Found {len(candidates)} candidate findings.")
-        
+
         verified_findings = []
         stress_test_results = []
         file_cache: Dict[str, str] = {}
-        
+
         if verify:
+            assert verifier is not None
             logger.info("Step 2: Verifying candidates using LLM security judge...")
             for candidate in candidates:
                 file_p = Path(candidate["path"])
                 if not file_p.exists():
                     continue
-                    
+
                 try:
                     cache_key = str(file_p)
                     if cache_key not in file_cache:
                         file_cache[cache_key] = file_p.read_text(encoding="utf-8")
                     content = file_cache[cache_key]
-                    verification = await self.verifier.verify_finding(candidate, content)
-                    
+                    verification = await verifier.verify_finding(candidate, content)
+
                     if verification.get("is_true_positive"):
                         logger.info(f"Confirmed True Positive: {candidate['check_id']} in {candidate['path']}:L{candidate['start_line']}")
-                        
+
                         if enable_stress_test and self.stress_tester:
                             logger.info(f"Running data augmentation stress test on finding {candidate['check_id']}...")
                             st_res = await self.stress_tester.evaluate_stress_test(candidate, str(file_p))
                             verification["stress_test"] = st_res
                             stress_test_results.append(st_res)
-                            
+
                         verified_findings.append(verification)
                     else:
                         logger.info(f"Filtered False Positive: {candidate['check_id']} in {candidate['path']}")
@@ -97,7 +99,7 @@ class HybridSASTPipeline:
                     "explanation": candidate.get("message", ""),
                     "remediation_patch": "",
                 })
-                
+
         summary = {
             "target": target_path,
             "candidates_found": len(candidates),
@@ -107,7 +109,7 @@ class HybridSASTPipeline:
             "findings": verified_findings
         }
 
-        
+
         if output_path:
             if output_format.lower() == "sarif":
                 self.exporter.export_sarif_file(verified_findings, output_path)
@@ -116,7 +118,7 @@ class HybridSASTPipeline:
                 with open(output_path, "w", encoding="utf-8") as f:
                     json.dump(summary, f, indent=2)
                 logger.info(f"JSON report exported to {output_path}")
-                
+
         return summary
 
     @staticmethod

@@ -10,18 +10,18 @@ from .base_model import BaseModel
 
 class OllamaModel(BaseModel):
     """Ollama API wrapper for security research."""
-    
+
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
         self.base_url = config.get('base_url', 'http://localhost:11434')
         self.model_name = config.get('model', 'deepseek-coder')
         self.api_key = config.get('api_key')
         self.timeout = config.get('timeout', 30)
-        
+
     async def generate_response(self, prompt: str, **kwargs) -> Dict[str, Any]:
         """Generate response using Ollama API."""
         url = f"{self.base_url}/api/generate"
-        
+
         system_prompt = kwargs.get('system_prompt')
         full_prompt = f"System: {system_prompt}\nUser: {prompt}" if system_prompt else prompt
 
@@ -38,7 +38,7 @@ class OllamaModel(BaseModel):
         if kwargs.get('format') == 'json' or kwargs.get('response_format', {}).get('type') == 'json_object':
             payload["format"] = "json"
 
-        
+
         try:
             async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=self.timeout)) as session:
                 headers = {'Content-Type': 'application/json'}
@@ -46,7 +46,7 @@ class OllamaModel(BaseModel):
                     if response.status == 200:
                         # Handle both JSON and plain text responses
                         content_type = response.headers.get('content-type', '').lower()
-                        
+
                         if 'application/json' in content_type:
                             data = await response.json()
                         else:
@@ -60,7 +60,7 @@ class OllamaModel(BaseModel):
                                     data = {'response': text, 'done': True}
                             else:
                                 data = {'response': text, 'done': True}
-                        
+
                         result = {
                             'content': data.get('response', ''),
                             'finish_reason': data.get('done', True) and 'stop' or 'length',
@@ -73,7 +73,7 @@ class OllamaModel(BaseModel):
                             'timestamp': asyncio.get_event_loop().time(),
                             'raw_response': data
                         }
-                        
+
                         return result
                     else:
                         error_text = await response.text()
@@ -83,7 +83,7 @@ class OllamaModel(BaseModel):
                             'error': f"HTTP {response.status}: {error_text}",
                             'model': self.model_name
                         }
-                        
+
         except asyncio.TimeoutError:
             return {
                 'content': "Request timed out",
@@ -98,7 +98,7 @@ class OllamaModel(BaseModel):
                 'error': str(e),
                 'model': self.model_name
             }
-    
+
     def get_model_info(self) -> Dict[str, Any]:
         """Get Ollama model information."""
         return {
@@ -109,7 +109,7 @@ class OllamaModel(BaseModel):
             'safety_features': ['local_processing', 'no_external_filtering'],
             'base_url': self.base_url
         }
-    
+
     async def check_connection(self) -> bool:
         """Check if Ollama is running and model is available."""
         try:
@@ -121,5 +121,5 @@ class OllamaModel(BaseModel):
                         models = [model['name'] for model in data.get('models', [])]
                         return self.model_name in models
                     return False
-        except:
+        except Exception:
             return False

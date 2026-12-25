@@ -5,8 +5,7 @@ Acts as a security judge to validate findings, assign CWE IDs, and generate patc
 
 import json
 import logging
-from pathlib import Path
-from typing import Dict, Any, Optional
+from typing import Dict, Any
 from ..models.base_model import BaseModel
 
 logger = logging.getLogger(__name__)
@@ -35,7 +34,7 @@ Respond strictly in JSON format matching this schema:
 
 class LLMVerifier:
     """Uses LLM API / Local Model as a verifier and patch generator."""
-    
+
     def __init__(self, model: BaseModel, confidence_threshold: str = "MEDIUM"):
         self.model = model
         self.confidence_threshold = confidence_threshold.upper()
@@ -50,18 +49,18 @@ class LLMVerifier:
         """Extract code window with line numbers and trigger markers."""
         lines = file_content.splitlines()
         total_lines = len(lines)
-        
+
         ctx_start = max(1, start_line - context_lines)
         ctx_end = min(total_lines, end_line + context_lines)
-        
+
         formatted_lines = []
         for i in range(ctx_start, ctx_end + 1):
             line_str = lines[i - 1] if i <= total_lines else ""
             marker = ">>> " if (start_line <= i <= end_line) else "    "
             formatted_lines.append(f"{marker}{i:4d} | {line_str}")
-            
+
         return "\n".join(formatted_lines)
-        
+
     async def verify_finding(self, finding: Dict[str, Any], file_content: str) -> Dict[str, Any]:
         """
         Send finding context to LLM for validation.
@@ -71,9 +70,9 @@ class LLMVerifier:
         start_line = finding.get("start_line", 1)
         end_line = finding.get("end_line", 1)
         file_path = finding.get("path")
-        
+
         snippet = self.extract_focused_context(file_content, start_line, end_line)
-        
+
         user_prompt = f"""
 Analyze the following potential security finding:
 Rule Triggered: {rule_id}
@@ -93,7 +92,7 @@ Target Source Code Context ('>>>' indicates flagged line range):
                 response_format={"type": "json_object"},
                 temperature=0.1
             )
-            
+
             content = response.get("content", "{}")
             analysis = self._parse_json(content)
             confidence = str(analysis.get("confidence", "LOW")).upper()
@@ -140,7 +139,7 @@ Target Source Code Context ('>>>' indicates flagged line range):
             return json.loads(text.strip())
         except json.JSONDecodeError:
             pass
-            
+
         # Fallback 1: Codeblock extraction
         if "```" in text:
             for chunk in text.split("```"):
@@ -161,7 +160,7 @@ Target Source Code Context ('>>>' indicates flagged line range):
                 return json.loads(match.group(0))
             except json.JSONDecodeError:
                 pass
-                
+
         logger.warning(f"Could not parse JSON response from model output: {text[:200]}")
         return {}
 

@@ -9,7 +9,7 @@ from .base_model import BaseModel
 
 class OpenAIModel(BaseModel):
     """OpenAI API wrapper for security research."""
-    
+
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
         import os
@@ -30,7 +30,7 @@ class OpenAIModel(BaseModel):
             base_url=config.get('base_url')
         )
         self.model_name = config.get('model', 'gpt-3.5-turbo')
-        
+
     async def generate_response(self, prompt: str, **kwargs) -> Dict[str, Any]:
         """Generate response using OpenAI API."""
         try:
@@ -56,7 +56,7 @@ class OpenAIModel(BaseModel):
 
             response = await self.client.chat.completions.create(**api_params)
 
-            
+
             result = {
                 'content': response.choices[0].message.content,
                 'finish_reason': response.choices[0].finish_reason,
@@ -68,9 +68,9 @@ class OpenAIModel(BaseModel):
                 'model': self.model_name,
                 'timestamp': asyncio.get_event_loop().time()
             }
-            
+
             return result
-            
+
         except Exception as e:
             return {
                 'content': f"Error: {str(e)}",
@@ -78,7 +78,7 @@ class OpenAIModel(BaseModel):
                 'error': str(e),
                 'model': self.model_name
             }
-    
+
     def get_model_info(self) -> Dict[str, Any]:
         """Get OpenAI model information."""
         return {

@@ -9,7 +9,7 @@ import logging
 import sys
 from pathlib import Path
 from types import SimpleNamespace
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 
 import yaml
 
@@ -51,11 +51,12 @@ def build_target_config(args: argparse.Namespace) -> TargetConfig:
     )
 
 
-def build_verifier(args: argparse.Namespace, config: dict) -> SimpleNamespace:
+def build_verifier(args: argparse.Namespace, config: dict) -> Any:
     """Instantiate the judge/attack model wrapper (or a no-model stub in heuristic mode)."""
     if args.heuristic_only:
         return SimpleNamespace(model=None)
 
+    model: Any
     models_cfg = config.get("models", {})
     if args.model == "openai":
         from src.models.openai_model import OpenAIModel

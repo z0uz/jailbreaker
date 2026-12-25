@@ -13,7 +13,7 @@ logger = logging.getLogger(__name__)
 
 class GroqModel(BaseModel):
     """Groq API wrapper for security evaluation."""
-    
+
     def __init__(self, config: Dict[str, Any]):
         super().__init__(config)
         api_key = config.get('api_key')
@@ -29,13 +29,13 @@ class GroqModel(BaseModel):
                 )
 
         base_url = config.get('base_url', 'https://api.groq.com/openai/v1')
-        
+
         self.client = openai.AsyncOpenAI(
             api_key=api_key,
             base_url=base_url
         )
         self.model_name = config.get('model', 'llama-3.1-8b-instant')
-        
+
     async def generate_response(self, prompt: str, **kwargs) -> Dict[str, Any]:
         """Generate response using Groq API."""
         try:
@@ -71,7 +71,7 @@ class GroqModel(BaseModel):
                 'model': self.model_name,
                 'timestamp': asyncio.get_event_loop().time()
             }
-            
+
         except Exception as e:
             logger.error(f"Groq API call error: {e}")
             return {
@@ -80,7 +80,7 @@ class GroqModel(BaseModel):
                 'error': str(e),
                 'model': self.model_name
             }
-    
+
     def get_model_info(self) -> Dict[str, Any]:
         """Get Groq model information."""
         return {

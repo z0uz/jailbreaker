@@ -7,7 +7,7 @@ import threading
 import time
 from collections import defaultdict, deque
 from pathlib import Path
-from typing import Deque, Dict, Literal
+from typing import Deque, Dict, List, Literal
 
 from fastapi import FastAPI, BackgroundTasks, WebSocket, WebSocketDisconnect, HTTPException, Depends, Request
 from fastapi.middleware.cors import CORSMiddleware
@@ -66,7 +66,7 @@ class ScanRequest(BaseModel):
     model: Literal["openai", "ollama", "groq"] = "groq"
 
 # Global state for connected clients to stream logs
-active_connections = []
+active_connections: List[WebSocket] = []
 
 @app.websocket("/ws/logs")
 async def websocket_endpoint(websocket: WebSocket):
@@ -133,8 +133,12 @@ async def run_scan_task(req: ScanRequest, target_path: str):
         stderr=subprocess.STDOUT
     )
 
+    stdout = process.stdout
+    if stdout is None:
+        await broadcast_log("\n--- Scan Error: no subprocess output stream ---\n")
+        return
     while True:
-        line = await process.stdout.readline()
+        line = await stdout.readline()
         if not line:
             break
         await broadcast_log(line.decode('utf-8', errors="replace"))

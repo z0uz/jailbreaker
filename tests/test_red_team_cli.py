@@ -1,9 +1,6 @@
 """Tests for the standalone red-team CLI."""
 
-import argparse
-import asyncio
 import json
-from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 

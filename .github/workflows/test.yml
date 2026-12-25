@@ -39,13 +39,15 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements-dev.txt
 
-    - name: Lint Code with Flake8
+    - name: Lint Code with Ruff
       run: |
-        # stop the build if there are Python syntax errors or undefined names
-        flake8 src tests api.py --count --select=E9,F63,F7,F82 --show-source --statistics
-        # exit-zero treats stylistic warnings as non-blocking.
-        flake8 src tests api.py --count --exit-zero --max-complexity=10 --max-line-length=127 --statistics
+        ruff check src tests api.py red_team.py sast_scan.py run_objective.py \
+          live_chatbot_api.py mock_chatbot_api.py complex_app.py
+
+    - name: Type Check with Mypy
+      run: |
+        python -m mypy
 
     - name: Run Pytest Suite
       run: |
-        PYTHONPATH=. python -m pytest
+        python -m pytest --cov=src --cov-report=term-missing --cov-fail-under=70

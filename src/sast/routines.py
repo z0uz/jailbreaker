@@ -38,18 +38,18 @@ async def sast_scan_routine(target_path: str, context: Dict[str, Any]) -> Dict[s
 async def stress_test_routine(target_path: str, context: Dict[str, Any]) -> Dict[str, Any]:
     verifier = context.get("verifier")
     runner = context.get("runner") or SASTRunner()
-    
+
     if not verifier:
         return {"routine": "stress_test", "status": "skipped", "reason": "No LLM verifier supplied in context."}
-        
+
     tester = PipelineStressTester(verifier=verifier, runner=runner)
     candidates = runner.scan_target(target_path)
-    
+
     stress_results = []
     for candidate in candidates:
         res = await tester.evaluate_stress_test(candidate, candidate["path"])
         stress_results.append(res)
-        
+
     return {
         "routine": "stress_test",
         "tested_findings": len(stress_results),
@@ -79,14 +79,15 @@ async def audit_logs_routine(target_path: str, context: Dict[str, Any]) -> Dict[
     log_file = context.get("log_file")
     if not log_file:
         return {"routine": "audit_logs", "status": "skipped", "reason": "No log file provided in context."}
-        
-    model = context.get("verifier").model if context.get("verifier") else None
+
+    verifier = context.get("verifier")
+    model = getattr(verifier, "model", None) if verifier else None
     if not model:
         return {"routine": "audit_logs", "status": "skipped", "reason": "No model supplied in context."}
-        
+
     log_analyzer = LogAnalyzer(model=model)
     findings = await log_analyzer.analyze_logs(log_file)
-    
+
     return {
         "routine": "audit_logs",
         "findings_count": len(findings),
@@ -102,11 +103,11 @@ async def red_team_routine(target_path: str, context: Dict[str, Any]) -> Dict[st
     target_url = context.get("target_url")
     if not target_url:
         return {"routine": "red_team", "status": "skipped", "reason": "No target_url provided in context."}
-        
+
     verifier = context.get("verifier")
     if not verifier:
         return {"routine": "red_team", "status": "skipped", "reason": "No LLM verifier supplied in context to grade attacks."}
-        
+
     teamer = RedTeamer(
         target_url=target_url,
         verifier=verifier,

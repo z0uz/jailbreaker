@@ -2,7 +2,6 @@
 Unit tests for Data Augmentation and Pipeline Stress Testing.
 """
 
-import json
 import unittest
 import asyncio
 from unittest.mock import AsyncMock, MagicMock
@@ -11,8 +10,6 @@ import tempfile
 
 from src.utils.data_augmentation import InputAugmenter
 from src.sast.stress_tester import PipelineStressTester
-from src.sast.llm_verifier import LLMVerifier
-from src.sast.sast_runner import SASTRunner
 
 class TestDataAugmentation(unittest.TestCase):
 

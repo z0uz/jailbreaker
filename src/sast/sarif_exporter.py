@@ -7,21 +7,21 @@ from typing import List, Dict, Any
 
 class SARIFExporter:
     """Exports verified SAST findings into standard SARIF v2.1.0 format."""
-    
+
     def __init__(self, tool_name: str = "Jailbreaker-Hybrid-SAST", tool_version: str = "1.0.0"):
         self.tool_name = tool_name
         self.tool_version = tool_version
-        
+
     def generate_sarif(self, verified_findings: List[Dict[str, Any]]) -> Dict[str, Any]:
         """Convert verified findings list into SARIF schema object."""
-        rules = []
-        rule_indices = {}
-        results = []
-        
+        rules: List[Dict[str, Any]] = []
+        rule_indices: Dict[str, int] = {}
+        results: List[Dict[str, Any]] = []
+
         for finding in verified_findings:
             rule_id = finding.get("check_id") or finding.get("rule_id", "rule-unknown")
             cwe_id = finding.get("cwe_id", "CWE-Unknown")
-            
+
             if rule_id not in rule_indices:
                 rule_indices[rule_id] = len(rules)
                 rules.append({
@@ -36,14 +36,14 @@ class SARIFExporter:
                         "cwe": [cwe_id]
                     }
                 })
-            
+
             rule_index = rule_indices[rule_id]
             file_path = finding.get("file_path") or finding.get("path") or "unknown"
             start_line = finding.get("start_line", finding.get("line_number", 1))
             end_line = finding.get("end_line", start_line)
-            
+
             level = "error" if finding.get("severity", "").upper() == "ERROR" or finding.get("confidence") == "HIGH" else "warning"
-            
+
             sarif_result = {
                 "ruleId": rule_id,
                 "ruleIndex": rule_index,
@@ -70,7 +70,7 @@ class SARIFExporter:
                 }
             }
             results.append(sarif_result)
-            
+
         sarif_doc = {
             "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
             "version": "2.1.0",
@@ -87,7 +87,7 @@ class SARIFExporter:
                 }
             ]
         }
-        
+
         return sarif_doc
 
     def export_sarif_file(self, verified_findings: List[Dict[str, Any]], output_file: str):
@@ -101,7 +101,7 @@ def generate_sarif_report(findings: List[Dict[str, Any]], tool_name: str = "AISh
     """
     Formats a list of code security findings into standard SARIF JSON format.
     """
-    sarif_structure = {
+    sarif_structure: Dict[str, Any] = {
         "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
         "version": "2.1.0",
         "runs": [
@@ -118,11 +118,11 @@ def generate_sarif_report(findings: List[Dict[str, Any]], tool_name: str = "AISh
         ]
     }
 
-    rules_map = {}
-    
+    rules_map: Dict[str, bool] = {}
+
     for finding in findings:
         rule_id = finding.get("rule_id", "SEC001")
-        
+
         # Add rule metadata if not present
         if rule_id not in rules_map:
             rule_entry = {

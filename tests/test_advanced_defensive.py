@@ -2,8 +2,6 @@
 Unit tests for advanced defensive security modules.
 """
 
-import pytest
-from pathlib import Path
 
 from src.sast.sca_scanner import SCAScanner
 from src.sast.taint_analyzer import InterproceduralTaintAnalyzer

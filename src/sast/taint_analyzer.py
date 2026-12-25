@@ -7,7 +7,7 @@ across function invocations and module boundaries down to vulnerable sinks.
 import ast
 import logging
 from pathlib import Path
-from typing import List, Dict, Any, Set, Tuple
+from typing import List, Dict, Any, Set
 
 from .paths import python_files
 

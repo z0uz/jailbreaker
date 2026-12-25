@@ -11,10 +11,10 @@ logger = logging.getLogger(__name__)
 
 class ObjectiveTaskRouter:
     """Registry and dispatcher for security evaluation routines."""
-    
+
     def __init__(self):
         self._routines: Dict[str, Dict[str, Any]] = {}
-        
+
     def register_routine(self, name: str, keywords: List[str], description: str):
         """Decorator or method to register an evaluation routine."""
         def decorator(func: Callable):
@@ -58,10 +58,10 @@ class ObjectiveTaskRouter:
         """
         matched = self.route_instruction(instruction)
         logger.info(f"Instruction: '{instruction}' mapped to routines: {matched}")
-        
+
         results = {}
         ctx = context or {}
-        
+
         for routine_name in matched:
             routine_fn = self._routines[routine_name]["func"]
             try:
@@ -70,7 +70,7 @@ class ObjectiveTaskRouter:
             except Exception as e:
                 logger.error(f"Error executing routine {routine_name}: {e}")
                 results[routine_name] = {"error": str(e)}
-                
+
         message = ""
         if not matched:
             available = ", ".join(sorted(self._routines)) or "none"

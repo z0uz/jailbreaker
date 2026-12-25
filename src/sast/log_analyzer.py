@@ -31,10 +31,10 @@ Respond strictly in JSON matching this schema:
 
 class LogAnalyzer:
     """Uses LLM API / Local Model to audit system logs."""
-    
+
     def __init__(self, model: BaseModel):
         self.model = model
-        
+
     async def analyze_logs(self, log_path: str) -> List[Dict[str, Any]]:
         """
         Reads a log file and sends its content to the LLM for security analysis.
@@ -43,20 +43,20 @@ class LogAnalyzer:
         if not path.exists():
             logger.error(f"Log file not found: {log_path}")
             return []
-            
+
         try:
             log_contents = path.read_text(encoding="utf-8")
         except Exception as e:
             logger.error(f"Failed to read log file {log_path}: {e}")
             return []
-            
+
         user_prompt = f"""
 Logs to analyze:
 ```
 {log_contents}
 ```
 """
-        
+
         try:
             response = await self.model.generate_response(
                 prompt=user_prompt,
@@ -64,13 +64,13 @@ Logs to analyze:
                 response_format={"type": "json_object"},
                 temperature=0.0
             )
-            
+
             content = response.get("content", "{}")
             analysis = self._parse_json(content)
-            
+
             findings = analysis.get("log_findings", [])
             standardized_findings = []
-            
+
             for finding in findings:
                 standardized_findings.append({
                     "check_id": finding.get("check_id", "LOG-001"),
@@ -82,13 +82,13 @@ Logs to analyze:
                     "message": finding.get("title", "Log Security Anomaly"),
                     "explanation": f"{finding.get('explanation', '')}\n\nSample: {finding.get('log_line_sample', '')}"
                 })
-                
+
             return standardized_findings
-            
+
         except Exception as e:
             logger.error(f"Failed to analyze logs via LLM: {e}")
             return []
-            
+
     def _parse_json(self, text: str) -> Dict[str, Any]:
         """Extract and parse JSON object from model output text."""
         try:

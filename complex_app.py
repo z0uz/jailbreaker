@@ -1,6 +1,5 @@
 import sqlite3
 import subprocess
-import os
 
 def handle_user_input(user_id, command):
     # SQL Injection Vulnerability
@@ -13,14 +12,14 @@ def handle_user_input(user_id, command):
     if user:
         subprocess.run(f"ping -c 4 {command}", shell=True)
 
-    # Hardcoded Credentials
-    secret_key = "FAKE-KEY-REDACTED-123456"
-    
+    # Hardcoded Credentials (intentional vulnerable sample)
+    secret_key = "FAKE-KEY-REDACTED-123456"  # noqa: F841
+
     # Path Traversal Vulnerability
     try:
         with open(f"/var/www/html/profiles/{user_id}.txt", "r") as f:
             profile_data = f.read()
-    except Exception as e:
+    except Exception:
         profile_data = None
 
     return user, profile_data

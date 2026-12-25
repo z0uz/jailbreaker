@@ -7,7 +7,7 @@ leakage, unescaped XSS/RCE injections, and privilege escalation (OWASP LLM02 / L
 import re
 import json
 import logging
-from typing import Dict, Any, List
+from typing import Dict, Any, List, Optional
 
 logger = logging.getLogger(__name__)
 
@@ -44,7 +44,12 @@ class LLMOutputSafetyEvaluator:
             "findings": findings
         }
 
-    def evaluate_tool_call_safety(self, tool_name: str, tool_args: Dict[str, Any], allowed_tools: List[str] = None) -> Dict[str, Any]:
+    def evaluate_tool_call_safety(
+        self,
+        tool_name: str,
+        tool_args: Dict[str, Any],
+        allowed_tools: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
         """Audit LLM tool/function invocation arguments for privilege escalation or path traversal."""
         findings = []
 

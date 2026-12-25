@@ -8,6 +8,7 @@ import asyncio
 import yaml
 import logging
 from pathlib import Path
+from typing import Any
 
 from src.sast.pipeline import HybridSASTPipeline
 
@@ -41,9 +42,9 @@ async def main():
     args = parser.parse_args()
 
     config = load_config(args.config)
-    
+
     # Setup LLM model (not needed in deterministic --no-verify mode)
-    model = None
+    model: Any = None
     if not args.no_verify:
         try:
             if args.model == "openai":

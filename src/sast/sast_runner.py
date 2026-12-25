@@ -16,11 +16,11 @@ logger = logging.getLogger(__name__)
 
 class SASTRunner:
     """Deterministic SAST engine for isolating candidate security findings."""
-    
+
     def __init__(self, semgrep_config: str = "auto", use_ast_fallback: bool = True):
         self.semgrep_config = semgrep_config
         self.use_ast_fallback = use_ast_fallback
-    
+
     def scan_target(self, target_path: str) -> List[Dict[str, Any]]:
         """
         Scan target file or directory with Semgrep, falling back to AST rules if needed.
@@ -29,7 +29,7 @@ class SASTRunner:
         if not path.exists():
             logger.error(f"Target path does not exist: {target_path}")
             return []
-            
+
         results = self._run_semgrep(target_path)
         can_ast = self.use_ast_fallback and (path.suffix == ".py" or path.is_dir())
         if results:
@@ -58,27 +58,27 @@ class SASTRunner:
         """Run semgrep command line scan."""
         try:
             cmd = ["semgrep", "scan"]
-            
+
             # Support comma-separated configs or multiple configs
             if "," in self.semgrep_config:
                 for cfg in self.semgrep_config.split(","):
                     cmd.append(f"--config={cfg.strip()}")
             else:
                 cmd.append(f"--config={self.semgrep_config}")
-            
+
             rules_dir = Path("rules")
             if rules_dir.exists() and rules_dir.is_dir():
                 cmd.append(f"--config={rules_dir}")
-                
+
             cmd.extend(["--json", target_path])
-            
+
             res = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
-            
+
             if res.returncode in (0, 1) and res.stdout:
                 try:
                     data = json.loads(res.stdout)
                     raw_results = data.get("results", [])
-                    
+
                     standardized = []
                     for r in raw_results:
                         standardized.append({
@@ -95,14 +95,14 @@ class SASTRunner:
                     pass
         except Exception as e:
             logger.debug(f"Semgrep execution failed: {e}")
-            
+
         return None
 
     def _run_ast_scan(self, target_path: str) -> List[Dict[str, Any]]:
         """Enhanced AST pattern scanner for Python target files."""
         path = Path(target_path)
         files = python_files(path)
-        
+
         findings = []
         for file_p in files:
             if file_p.name.startswith('.'):
@@ -110,7 +110,7 @@ class SASTRunner:
             try:
                 content = file_p.read_text(encoding="utf-8")
                 tree = ast.parse(content, filename=str(file_p))
-                
+
                 for node in ast.walk(tree):
                     # Rule 1: eval() / exec() usage
                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
@@ -140,7 +140,7 @@ class SASTRunner:
                     # Rule 2: Attribute calls (subprocess, os.system, hashlib, deserialization)
                     elif isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute):
                         func_attr = node.func.attr
-                        
+
                         # Subprocess shell=True
                         if func_attr in ('run', 'Popen', 'call', 'check_output'):
                             for kw in node.keywords:
@@ -211,6 +211,6 @@ class SASTRunner:
                                             })
             except Exception as e:
                 logger.debug(f"Failed to AST parse {file_p}: {e}")
-                
+
         return findings
 

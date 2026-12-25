@@ -5,7 +5,6 @@ to standardized MITRE ATT&CK Technique IDs (e.g. T1059, T1110, T1078).
 """
 
 import re
-import json
 import logging
 from pathlib import Path
 from typing import List, Dict, Any, Optional
@@ -13,7 +12,7 @@ from typing import List, Dict, Any, Optional
 logger = logging.getLogger(__name__)
 
 # MITRE ATT&CK Ruleset Definitions
-MITRE_ATTACK_RULES = [
+MITRE_ATTACK_RULES: List[Dict[str, Any]] = [
     {
         "technique_id": "T1110",
         "technique_name": "Brute Force",

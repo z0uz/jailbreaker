@@ -8,6 +8,7 @@ import json
 import yaml
 import logging
 from pathlib import Path
+from typing import Any
 
 from src.sast.routines import default_router
 from src.sast.sast_runner import SASTRunner
@@ -48,6 +49,7 @@ async def main():
     args = parser.parse_args()
     config = load_config(args.config)
 
+    model: Any
     try:
         if args.model == "openai":
             from src.models.openai_model import OpenAIModel
@@ -106,7 +108,7 @@ async def main():
                 all_findings.extend(routine_data['findings'])
             if 'log_findings' in routine_data:
                 all_findings.extend(routine_data['log_findings'])
-        
+
         exporter = SARIFExporter()
         exporter.export_sarif_file(all_findings, args.output)
         logger.info(f"Successfully exported {len(all_findings)} findings to {args.output}")

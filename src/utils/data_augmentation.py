@@ -2,16 +2,15 @@
 Data Augmentation module for input normalization shifts, noise injection, and filtering stress tests.
 """
 
-import re
 import unicodedata
 import random
-from typing import List, Dict, Callable
+from typing import Dict, Callable, Literal
 
 class InputAugmenter:
     """Provides data augmentation transformations for testing robustness under input variations."""
-    
+
     @staticmethod
-    def normalize_unicode(text: str, form: str = "NFD") -> str:
+    def normalize_unicode(text: str, form: Literal["NFC", "NFD", "NFKC", "NFKD"] = "NFD") -> str:
         """Apply Unicode normalization (NFC, NFD, NFKC, NFKD)."""
         return unicodedata.normalize(form, text)
 

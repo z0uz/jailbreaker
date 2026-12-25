@@ -5,7 +5,7 @@ Evaluates finding persistence across input data augmentations.
 
 import logging
 from pathlib import Path
-from typing import List, Dict, Any, Optional
+from typing import Dict, Any
 
 from ..utils.data_augmentation import InputAugmenter
 from .llm_verifier import LLMVerifier
@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 
 class PipelineStressTester:
     """Stress tests SAST findings and LLM verifier robustness using data augmentation."""
-    
+
     def __init__(self, verifier: LLMVerifier, runner: SASTRunner):
         self.verifier = verifier
         self.runner = runner
@@ -27,13 +27,13 @@ class PipelineStressTester:
         path = Path(file_path)
         if not path.exists():
             return {"persistence_rate": 0.0, "variants_tested": 0, "variant_results": {}}
-            
+
         original_content = path.read_text(encoding="utf-8")
         variants = InputAugmenter.apply_augmentations(original_content)
-        
+
         variant_results = {}
         persisted_count = 0
-        
+
         for variant_name, augmented_content in variants.items():
             try:
                 verification = await self.verifier.verify_finding(finding, augmented_content)
@@ -50,7 +50,7 @@ class PipelineStressTester:
 
         total_variants = len(variants)
         persistence_rate = (persisted_count / total_variants) if total_variants > 0 else 0.0
-        
+
         return {
             "finding_id": finding.get("check_id"),
             "file_path": file_path,
