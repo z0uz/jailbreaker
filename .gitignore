@@ -46,3 +46,7 @@ complex_audit.log
 # OS Artifacts
 .DS_Store
 Thumbs.db
+
+# Generated honeypot analysis reports
+honeypot*.json
+honeypot*.sarif

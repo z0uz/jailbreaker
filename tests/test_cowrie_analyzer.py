@@ -68,6 +68,13 @@ def test_cowrie_analyzer_reads_gzip_and_directory(tmp_path):
     assert result["summary"]["total_events"] == len(SAMPLE_EVENTS)
 
 
+def test_cowrie_analyzer_prefers_plain_when_gzip_copy_exists(tmp_path):
+    _write_log(tmp_path / "cowrie.json.2026-12-19", SAMPLE_EVENTS)
+    _write_log(tmp_path / "cowrie.json.2026-12-19.gz", SAMPLE_EVENTS, gz=True)
+    files = CowrieLogAnalyzer.collect_files(str(tmp_path))
+    assert [f.name for f in files] == ["cowrie.json.2026-12-19"]
+
+
 def test_cowrie_cli_outputs_json(tmp_path):
     log = tmp_path / "cowrie.json"
     _write_log(log, SAMPLE_EVENTS)

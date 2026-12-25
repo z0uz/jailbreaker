@@ -53,7 +53,15 @@ class CowrieLogAnalyzer:
         if path.is_file():
             return [path]
         if path.is_dir():
-            return sorted(p for p in path.glob("cowrie.json*") if p.is_file())
+            candidates = sorted(p for p in path.glob("cowrie.json*") if p.is_file())
+            # Rotated logs often exist as both plain and .gz copies; avoid double counting.
+            by_stem: Dict[str, Path] = {}
+            for candidate in candidates:
+                stem = candidate.name[:-3] if candidate.name.endswith(".gz") else candidate.name
+                existing = by_stem.get(stem)
+                if existing is None or (existing.name.endswith(".gz") and not candidate.name.endswith(".gz")):
+                    by_stem[stem] = candidate
+            return sorted(by_stem.values())
         return []
 
     def analyze_path(self, target: str) -> Dict[str, Any]:
