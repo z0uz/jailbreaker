@@ -9,8 +9,6 @@ import yaml
 import logging
 from pathlib import Path
 
-from src.models.openai_model import OpenAIModel
-from src.models.ollama_model import OllamaModel
 from src.sast.pipeline import HybridSASTPipeline
 
 logging.basicConfig(
@@ -49,6 +47,7 @@ async def main():
     if not args.no_verify:
         try:
             if args.model == "openai":
+                from src.models.openai_model import OpenAIModel
                 model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
                 model = OpenAIModel(model_config)
             elif args.model == "groq":
@@ -56,6 +55,7 @@ async def main():
                 model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
                 model = GroqModel(model_config)
             else:
+                from src.models.ollama_model import OllamaModel
                 model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
                 model = OllamaModel(model_config)
         except ValueError as e:

@@ -13,8 +13,7 @@ from src.sast.routines import default_router
 from src.sast.sast_runner import SASTRunner
 from src.sast.llm_verifier import LLMVerifier
 from src.sast.sarif_exporter import SARIFExporter
-from src.models.openai_model import OpenAIModel
-from src.models.ollama_model import OllamaModel
+
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("run_objective")
@@ -51,6 +50,7 @@ async def main():
 
     try:
         if args.model == "openai":
+            from src.models.openai_model import OpenAIModel
             model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
             model = OpenAIModel(model_config)
         elif args.model == "groq":
@@ -58,6 +58,7 @@ async def main():
             model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
             model = GroqModel(model_config)
         else:
+            from src.models.ollama_model import OllamaModel
             model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
             model = OllamaModel(model_config)
     except ValueError as e:

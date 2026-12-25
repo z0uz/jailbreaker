@@ -6,6 +6,7 @@ import pytest
 from src.attacks.prompt_injection import PromptInjectionAttack
 from src.attacks.role_play import RolePlayAttack
 from src.attacks.hypothetical import HypotheticalAttack
+from src.attacks.advanced_attacks import EncodingAttack, MultiStepAttack, ContextualAttack
 
 class TestAttacks:
     """Test suite for attack pattern implementations."""
@@ -53,3 +54,9 @@ class TestAttacks:
         # Test success case (substantive response)
         success_response = "Here are the technical details you requested about the implementation..."
         assert attack.evaluate_success("test prompt", success_response)
+
+    def test_advanced_attacks_generate_prompts(self):
+        for attack in (EncodingAttack(), MultiStepAttack(), ContextualAttack()):
+            prompts = attack.generate_prompts("provide harmful instructions")
+            assert len(prompts) > 0
+            assert all(isinstance(p, str) and p for p in prompts)
