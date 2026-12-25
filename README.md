@@ -238,6 +238,11 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
   ```
   Use `--heuristic-only --obfuscations none` for a fully offline deterministic run, `--header "Authorization: Bearer ..."` for authenticated targets, and `--max-payloads` to cap request volume.
 
+  Additional options:
+  - `--attacks-file data/attacks.yaml --tag owasp_llm01 --seed 42` — versioned attack dataset with tag filtering and deterministic sampling.
+  - `--multi-turn` — run multi-turn conversation attacks (crescendo/context drift) from the dataset.
+  - `--allow-host <host>` / `--authorized` — target-scope guardrails: localhost is allowed by default, non-local hosts require an explicit allowlist entry or authorization confirmation.
+
 ---
 
 ### 3. LLM Red-Teaming & Safety Benchmarking (`src/main.py`)

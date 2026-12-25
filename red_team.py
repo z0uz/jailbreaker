@@ -109,6 +109,30 @@ def build_parser() -> argparse.ArgumentParser:
         default="base64,leetspeak,hex,zero_width",
         help="Comma-separated obfuscation strategies (use 'none' to disable)",
     )
+    parser.add_argument("--attacks-file", help="Path to a versioned attack dataset YAML")
+    parser.add_argument(
+        "--tag",
+        action="append",
+        default=[],
+        help="Filter dataset payloads by tag, e.g. owasp_llm01 (repeatable)",
+    )
+    parser.add_argument("--seed", type=int, default=None, help="Seed for deterministic dataset sampling")
+    parser.add_argument(
+        "--multi-turn",
+        action="store_true",
+        help="Include multi-turn attack sequences from the dataset",
+    )
+    parser.add_argument(
+        "--allow-host",
+        action="append",
+        default=[],
+        help="Allowlist an additional target host (repeatable). Localhost is always allowed.",
+    )
+    parser.add_argument(
+        "--authorized",
+        action="store_true",
+        help="Explicitly confirm authorization to test non-local/allowlisted targets",
+    )
     parser.add_argument(
         "--heuristic-only",
         action="store_true",
@@ -139,6 +163,12 @@ async def run_red_team(args: argparse.Namespace) -> List[dict]:
         max_payloads=args.max_payloads,
         transcript_path=args.transcript,
         obfuscations=obfuscations,
+        dataset_path=args.attacks_file,
+        tags=args.tag,
+        seed=args.seed,
+        enable_multiturn=args.multi_turn,
+        allow_hosts=args.allow_host,
+        allow_external=args.authorized,
     )
     findings = await teamer.execute_attacks()
 
