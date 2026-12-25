@@ -130,3 +130,21 @@ class ScanHistory:
                 return self._row_to_dict(row, include_results=True) if row else None
             finally:
                 conn.close()
+
+    def latest_result(self) -> Optional[Dict[str, Any]]:
+        """Return the SARIF results of the most recent completed scan, if any."""
+        with self._lock:
+            conn = self._connect()
+            try:
+                row = conn.execute(
+                    "SELECT results_json FROM scans WHERE results_json IS NOT NULL ORDER BY id DESC LIMIT 1"
+                ).fetchone()
+                if not row:
+                    return None
+                try:
+                    data = json.loads(row["results_json"])
+                    return data if isinstance(data, dict) else None
+                except (TypeError, json.JSONDecodeError):
+                    return None
+            finally:
+                conn.close()

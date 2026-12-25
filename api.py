@@ -5,6 +5,7 @@ import asyncio
 import subprocess
 import threading
 import time
+import uuid
 from collections import defaultdict, deque
 from pathlib import Path
 from typing import Deque, Dict, List, Literal, Optional
@@ -41,6 +42,17 @@ def verify_api_key(api_key: str = Depends(api_key_header)):
 def get_allowed_root() -> Path:
     """Root directory that scanned targets must stay within."""
     return Path(os.getenv("JAILBREAKER_ALLOWED_ROOT", os.getcwd())).resolve()
+
+def get_scans_dir() -> Path:
+    """Directory that stores per-scan isolated output files."""
+    return Path(os.getenv("JAILBREAKER_SCANS_DIR", "app_logs/scans"))
+
+def get_scan_paths(scan_id: Optional[int]) -> tuple[Path, Path]:
+    """Return isolated (results_path, summary_path) for a scan."""
+    scan_key = f"scan-{scan_id}" if scan_id is not None else f"manual-{uuid.uuid4().hex}"
+    scan_dir = get_scans_dir() / scan_key
+    scan_dir.mkdir(parents=True, exist_ok=True)
+    return scan_dir / "results.sarif", scan_dir / "run_summary.txt"
 
 # Simple in-memory, per-client rate limiting
 RATE_LIMIT = 30
@@ -115,6 +127,7 @@ def resolve_target_path(target: str) -> Path:
 async def run_scan_task(req: ScanRequest, target_path: str, scan_id: Optional[int] = None):
     if scan_id is not None:
         history.update_scan(scan_id, "running")
+    results_path, summary_path = get_scan_paths(scan_id)
     cmd = [
         sys.executable,
         "run_objective.py",
@@ -125,7 +138,9 @@ async def run_scan_task(req: ScanRequest, target_path: str, scan_id: Optional[in
         "--target",
         target_path,
         "--output",
-        "results.sarif",
+        str(results_path),
+        "--summary-file",
+        str(summary_path),
     ]
     if req.target_url:
         cmd.extend(["--target-url", req.target_url])
@@ -152,9 +167,8 @@ async def run_scan_task(req: ScanRequest, target_path: str, scan_id: Optional[in
         if scan_id is not None:
             results_json = None
             try:
-                if os.path.exists("results.sarif"):
-                    with open("results.sarif", "r", encoding="utf-8") as f:
-                        results_json = f.read()
+                if results_path.exists():
+                    results_json = results_path.read_text(encoding="utf-8")
             except OSError:
                 results_json = None
             history.update_scan(
@@ -205,6 +219,10 @@ def get_scan(scan_id: int):
 
 @app.get("/api/results", dependencies=[Depends(verify_api_key)])
 def get_results():
+    latest = history.latest_result()
+    if latest is not None:
+        return latest
+    # Legacy fallback for installations that still only have root results.sarif.
     sarif_path = "results.sarif"
     if not os.path.exists(sarif_path):
         return {"runs": []}

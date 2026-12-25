@@ -46,6 +46,11 @@ async def main():
         "--transcript",
         help="Path to write the full red-team attack transcript as JSON",
     )
+    parser.add_argument(
+        "--summary-file",
+        default="run_summary.txt",
+        help="Path to write the execution summary log (default: run_summary.txt)",
+    )
 
     args = parser.parse_args()
     config = load_config(args.config)
@@ -83,13 +88,15 @@ async def main():
     print("\n=== Result Summary ===")
     print(json.dumps(execution_result['results'], indent=2))
 
-    with open("run_summary.txt", "w", encoding="utf-8") as f:
+    summary_path = Path(args.summary_file)
+    summary_path.parent.mkdir(parents=True, exist_ok=True)
+    with open(summary_path, "w", encoding="utf-8") as f:
         f.write("=== Objective Execution Summary ===\n")
         f.write(f"Instruction: {execution_result['instruction']}\n")
         f.write(f"Routines Executed: {', '.join(execution_result['routines_executed'])}\n")
         f.write("\n=== Result Summary ===\n")
         json.dump(execution_result['results'], f, indent=2)
-    logger.info("Automatically saved execution log to run_summary.txt")
+    logger.info("Automatically saved execution log to %s", summary_path)
 
     if args.output:
         all_findings = []

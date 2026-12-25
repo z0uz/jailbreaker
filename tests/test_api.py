@@ -115,7 +115,9 @@ def test_api_key_protects_results_and_scan(monkeypatch):
     ).status_code == 403
 
 
-def test_run_scan_task_streams_subprocess_output(monkeypatch):
+def test_run_scan_task_streams_subprocess_output(tmp_path, monkeypatch):
+    monkeypatch.setenv("JAILBREAKER_SCANS_DIR", str(tmp_path / "scans"))
+
     class FakeStdout:
         def __init__(self):
             self.lines = [b"scan started\n", b""]
@@ -154,7 +156,73 @@ def test_run_scan_task_streams_subprocess_output(monkeypatch):
     assert cmd[0] == sys.executable
     assert cmd[1] == "run_objective.py"
     assert "--target" in cmd and "/tmp/project" in cmd
+    assert "--output" in cmd
+    output_path = cmd[cmd.index("--output") + 1]
+    summary_path = cmd[cmd.index("--summary-file") + 1]
+    assert str(tmp_path / "scans") in output_path
+    assert str(tmp_path / "scans") in summary_path
     assert captured["kwargs"]["stdout"] == subprocess.PIPE
     assert captured["kwargs"]["stderr"] == subprocess.STDOUT
     assert any("scan started" in message for message in messages)
     assert any("Exit Code: 0" in message for message in messages)
+
+
+def test_concurrent_scan_output_paths_are_isolated(tmp_path, monkeypatch):
+    monkeypatch.setenv("JAILBREAKER_SCANS_DIR", str(tmp_path / "scans"))
+    assert api_module.get_scan_paths(1) != api_module.get_scan_paths(2)
+    p1, s1 = api_module.get_scan_paths(1)
+    p2, s2 = api_module.get_scan_paths(2)
+    assert p1.parent == s1.parent and p2.parent == s2.parent
+    assert p1.parent.name == "scan-1"
+    assert p2.parent.name == "scan-2"
+    assert p1.parent != p2.parent
+
+
+def test_run_scan_task_stores_results_from_isolated_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("JAILBREAKER_DB_PATH", str(tmp_path / "history.db"))
+    monkeypatch.setenv("JAILBREAKER_SCANS_DIR", str(tmp_path / "scans"))
+    history = api_module.history
+    scan_id = history.create_scan("run static scan", str(tmp_path), "", "ollama")
+
+    class FakeStdout:
+        def __init__(self):
+            self.lines = [b"done\n", b""]
+
+        async def readline(self):
+            return self.lines.pop(0)
+
+    class FakeProcess:
+        def __init__(self):
+            self.stdout = FakeStdout()
+            self.returncode = 0
+
+        async def wait(self):
+            return self.returncode
+
+    captured = {}
+
+    async def fake_create_subprocess_exec(*cmd, **kwargs):
+        captured["cmd"] = cmd
+        output_path = cmd[cmd.index("--output") + 1]
+        from pathlib import Path
+        Path(output_path).write_text(
+            '{"version":"2.1.0","runs":[{"results":[{"ruleId":"x"}]}]}',
+            encoding="utf-8",
+        )
+        return FakeProcess()
+
+    monkeypatch.setattr(api_module.asyncio, "create_subprocess_exec", fake_create_subprocess_exec)
+
+    async def fake_broadcast(message):
+        return None
+
+    monkeypatch.setattr(api_module, "broadcast_log", fake_broadcast)
+
+    request = api_module.ScanRequest(objective="run static scan", target=".", model="ollama")
+    asyncio.run(api_module.run_scan_task(request, str(tmp_path), scan_id=scan_id))
+
+    scan = history.get_scan(scan_id)
+    assert scan["status"] == "completed"
+    assert scan["results"]["runs"][0]["results"][0]["ruleId"] == "x"
+    assert history.latest_result()["runs"][0]["results"][0]["ruleId"] == "x"
+    assert captured["cmd"][captured["cmd"].index("--output") + 1].endswith(f"scan-{scan_id}/results.sarif")
