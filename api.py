@@ -181,6 +181,17 @@ async def start_scan(request: ScanRequest, background_tasks: BackgroundTasks):
     background_tasks.add_task(run_scan_task, request, str(target_path), scan_id)
     return {"status": "Scan started in background", "scan_id": scan_id}
 
+@app.get("/api/config", dependencies=[Depends(verify_api_key)])
+def get_runtime_config():
+    return {
+        "auth_enabled": bool(API_KEY),
+        "host": os.getenv("JAILBREAKER_HOST", "127.0.0.1"),
+        "port": int(os.getenv("JAILBREAKER_PORT", "5001")),
+        "allowed_root": str(get_allowed_root()),
+        "db_path": str(history.db_path),
+        "allowed_origins": ALLOWED_ORIGINS,
+    }
+
 @app.get("/api/scans", dependencies=[Depends(verify_api_key)])
 def list_scans(limit: int = 50):
     return {"scans": history.list_scans(limit=limit)}

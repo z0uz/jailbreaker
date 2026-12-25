@@ -15,8 +15,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Aegis | AI Security Dashboard",
-  description: "Advanced AI Security Scanning Engine",
+  title: "Jailbreaker | AI Security Dashboard",
+  description: "AI Security Scanning & LLM Red-Teaming Suite",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -32,9 +32,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <div className="h-16 flex items-center px-6 border-b border-neutral-800/50">
               <div className="flex items-center space-x-3 text-neutral-100 font-semibold tracking-tight">
                 <div className="w-6 h-6 rounded bg-neutral-100 text-neutral-900 flex items-center justify-center font-bold text-xs">
-                  A
+                  J
                 </div>
-                <span>Aegis</span>
+                <span>Jailbreaker</span>
               </div>
             </div>
             

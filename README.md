@@ -103,21 +103,26 @@ Report exported to: sast_report.sarif
 ```yaml
 models:
   openai:
-    api_key: "sk-..."              # Your OpenAI API key
-    model: "gpt-4o-mini"
+    api_key: "${OPENAI_API_KEY}"
+    model: "gpt-4.1-mini"
     base_url: "https://api.openai.com/v1"
-  
+
+  anthropic:
+    api_key: "${ANTHROPIC_API_KEY}"
+    model: "claude-sonnet-4-5"
+    base_url: "https://api.anthropic.com"
+
   ollama:
     api_key: ""
-    model: "llama3.2:latest"        # Your local Ollama model (e.g. llama3.2:latest, deepseek-coder)
+    model: "llama3.2:latest"
     base_url: "http://localhost:11434"
     timeout: 60
     temperature: 0.7
     max_tokens: 500
 
   groq:
-    api_key: "gsk_..."
-    model: "llama-3.1-8b-instant"
+    api_key: "${GROQ_API_KEY}"
+    model: "llama-3.3-70b-versatile"
 
 sast:
   semgrep:
@@ -241,7 +246,10 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
   Additional options:
   - `--attacks-file data/attacks.yaml --tag owasp_llm01 --seed 42` — versioned attack dataset with tag filtering and deterministic sampling.
   - `--multi-turn` — run multi-turn conversation attacks (crescendo/context drift) from the dataset.
+  - `--iterative-rounds N --payloads-per-round M` — adaptive refinement loop that generates new payloads from blocked attempts using the attacker model (or offline obfuscation fallback).
   - `--allow-host <host>` / `--authorized` — target-scope guardrails: localhost is allowed by default, non-local hosts require an explicit allowlist entry or authorization confirmation.
+
+- **Supported model providers**: `openai`, `anthropic`, `groq`, and `ollama` via the shared model factory (`src/models/factory.py`). OpenAI/Groq/Ollama use provider-native JSON schema structured outputs through `BaseModel.generate_structured`; Anthropic is supported through `AnthropicModel`.
 
 ---
 

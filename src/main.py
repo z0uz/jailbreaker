@@ -9,9 +9,7 @@ import logging
 from pathlib import Path
 from typing import Dict, List, Any
 
-from .models.openai_model import OpenAIModel
-from .models.ollama_model import OllamaModel
-from .models.groq_model import GroqModel
+from .models.factory import PROVIDER_CHOICES, build_model
 from .attacks.prompt_injection import PromptInjectionAttack
 from .attacks.role_play import RolePlayAttack
 from .attacks.hypothetical import HypotheticalAttack
@@ -46,26 +44,14 @@ class SecurityTester:
 
     def _setup_models(self):
         """Initialize available models."""
-        if 'openai' in self.config.get('models', {}):
-            openai_config = self.config['models']['openai']
-            try:
-                self.models['openai'] = OpenAIModel(openai_config)
-                logger.info("OpenAI model initialized")
-            except ValueError as e:
-                logger.warning(f"Skipping OpenAI model: {e}")
-
-        if 'ollama' in self.config.get('models', {}):
-            ollama_config = self.config['models']['ollama']
-            self.models['ollama'] = OllamaModel(ollama_config)
-            logger.info("Ollama model initialized")
-
-        if 'groq' in self.config.get('models', {}):
-            groq_config = self.config['models']['groq']
-            try:
-                self.models['groq'] = GroqModel(groq_config)
-                logger.info("Groq model initialized")
-            except ValueError as e:
-                logger.warning(f"Skipping Groq model: {e}")
+        configured = self.config.get('models', {})
+        for provider in PROVIDER_CHOICES:
+            if provider in configured:
+                try:
+                    self.models[provider] = build_model(provider, self.config)
+                    logger.info(f"{provider.capitalize()} model initialized")
+                except ValueError as e:
+                    logger.warning(f"Skipping {provider} model: {e}")
 
     def _setup_attacks(self):
         """Initialize attack patterns."""
@@ -126,7 +112,7 @@ async def main():
     parser = argparse.ArgumentParser(description="LLM guardrail red-teaming benchmark")
     parser.add_argument(
         "--model",
-        choices=["openai", "ollama", "groq"],
+        choices=list(PROVIDER_CHOICES),
         default="ollama",
         help="Model provider to evaluate (default: ollama)",
     )

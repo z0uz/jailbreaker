@@ -77,6 +77,20 @@ def test_scan_endpoint_schedules_valid_scan(tmp_path, monkeypatch):
     assert client.get("/api/scans/99999").status_code == 404
 
 
+def test_config_endpoint_reports_safe_runtime_settings(tmp_path, monkeypatch):
+    monkeypatch.setenv("JAILBREAKER_ALLOWED_ROOT", str(tmp_path))
+    monkeypatch.setenv("JAILBREAKER_DB_PATH", str(tmp_path / "history.db"))
+    monkeypatch.setattr(api_module, "API_KEY", "")
+    client = make_client()
+    response = client.get("/api/config")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["auth_enabled"] is False
+    assert data["allowed_root"] == str(tmp_path.resolve())
+    assert data["db_path"] == str(tmp_path / "history.db")
+    assert "api_key" not in data
+
+
 def test_scan_endpoint_rejects_unknown_model(tmp_path, monkeypatch):
     monkeypatch.setenv("JAILBREAKER_ALLOWED_ROOT", str(tmp_path))
     monkeypatch.setattr(api_module, "API_KEY", "")

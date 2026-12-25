@@ -10,6 +10,7 @@ import logging
 from pathlib import Path
 from typing import Any
 
+from src.models.factory import PROVIDER_CHOICES, build_model
 from src.sast.routines import default_router
 from src.sast.sast_runner import SASTRunner
 from src.sast.llm_verifier import LLMVerifier
@@ -32,7 +33,7 @@ async def main():
     parser.add_argument("--target", "-t", default=".", help="Target file or folder path")
     parser.add_argument("--target-url", "-u", help="Target API URL for DAST red teaming (e.g. http://localhost:8000/api/chat)")
     parser.add_argument("--log-file", "-l", help="Path to system or security logs for AI auditing")
-    parser.add_argument("--model", "-m", choices=["openai", "ollama", "groq"], default="openai", help="Model verifier choice")
+    parser.add_argument("--model", "-m", choices=list(PROVIDER_CHOICES), default="openai", help="Model verifier choice")
     parser.add_argument("--config", "-c", default="config.yaml", help="Configuration file path")
     parser.add_argument("--output", help="Save the findings to a standard SARIF file (e.g. results.sarif)")
     parser.add_argument(
@@ -51,18 +52,7 @@ async def main():
 
     model: Any
     try:
-        if args.model == "openai":
-            from src.models.openai_model import OpenAIModel
-            model_config = config.get("models", {}).get("openai", {"model": "gpt-3.5-turbo"})
-            model = OpenAIModel(model_config)
-        elif args.model == "groq":
-            from src.models.groq_model import GroqModel
-            model_config = config.get("models", {}).get("groq", {"model": "llama-3.1-8b-instant"})
-            model = GroqModel(model_config)
-        else:
-            from src.models.ollama_model import OllamaModel
-            model_config = config.get("models", {}).get("ollama", {"model": "deepseek-coder"})
-            model = OllamaModel(model_config)
+        model = build_model(args.model, config)
     except ValueError as e:
         logger.error(str(e))
         raise SystemExit(2)

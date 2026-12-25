@@ -29,7 +29,7 @@ class OpenAIModel(BaseModel):
             api_key=api_key,
             base_url=config.get('base_url')
         )
-        self.model_name = config.get('model', 'gpt-3.5-turbo')
+        self.model_name = config.get('model', 'gpt-4.1-mini')
 
     async def generate_response(self, prompt: str, **kwargs) -> Dict[str, Any]:
         """Generate response using OpenAI API."""

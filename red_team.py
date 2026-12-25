@@ -15,6 +15,7 @@ import yaml
 
 from src.attacks.red_teamer import RedTeamer, TargetConfig
 from src.evaluation.red_team_metrics import summarize_transcript
+from src.models.factory import PROVIDER_CHOICES, build_model
 from src.sast.sarif_exporter import SARIFExporter
 
 logging.basicConfig(
@@ -57,18 +58,7 @@ def build_verifier(args: argparse.Namespace, config: dict) -> Any:
     if args.heuristic_only:
         return SimpleNamespace(model=None)
 
-    model: Any
-    models_cfg = config.get("models", {})
-    if args.model == "openai":
-        from src.models.openai_model import OpenAIModel
-        model = OpenAIModel(models_cfg.get("openai", {"model": "gpt-4o-mini"}))
-    elif args.model == "ollama":
-        from src.models.ollama_model import OllamaModel
-        model = OllamaModel(models_cfg.get("ollama", {"model": "llama3.2:latest"}))
-    else:
-        from src.models.groq_model import GroqModel
-        model = GroqModel(models_cfg.get("groq", {"model": "llama-3.1-8b-instant"}))
-    return SimpleNamespace(model=model)
+    return SimpleNamespace(model=build_model(args.model, config))
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -78,7 +68,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--model",
         "-m",
-        choices=["openai", "ollama", "groq"],
+        choices=list(PROVIDER_CHOICES),
         default="groq",
         help="Model provider for adaptive payload generation and LLM judging",
     )
@@ -123,6 +113,18 @@ def build_parser() -> argparse.ArgumentParser:
         "--multi-turn",
         action="store_true",
         help="Include multi-turn attack sequences from the dataset",
+    )
+    parser.add_argument(
+        "--iterative-rounds",
+        type=int,
+        default=0,
+        help="Number of iterative refinement rounds driven by blocked attempts (0 disables)",
+    )
+    parser.add_argument(
+        "--payloads-per-round",
+        type=int,
+        default=2,
+        help="Maximum refined payloads per iterative round",
     )
     parser.add_argument(
         "--allow-host",
@@ -171,6 +173,8 @@ async def run_red_team(args: argparse.Namespace) -> List[dict]:
         enable_multiturn=args.multi_turn,
         allow_hosts=args.allow_host,
         allow_external=args.authorized,
+        iterative_rounds=args.iterative_rounds,
+        payloads_per_round=args.payloads_per_round,
     )
     findings = await teamer.execute_attacks()
     summary = summarize_transcript(teamer.transcript)

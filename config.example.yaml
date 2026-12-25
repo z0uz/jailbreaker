@@ -4,17 +4,17 @@
 models:
   openai:
     api_key: "${OPENAI_API_KEY}"
-    model: "gpt-4o-mini"
+    model: "gpt-4.1-mini"
     base_url: "https://api.openai.com/v1"
-  
+
   anthropic:
     api_key: "${ANTHROPIC_API_KEY}"
-    model: "claude-3-sonnet-20240229"
+    model: "claude-sonnet-4-5"
     base_url: "https://api.anthropic.com"
-  
+
   groq:
     api_key: "${GROQ_API_KEY}"
-    model: "llama-3.1-8b-instant"
+    model: "llama-3.3-70b-versatile"
     base_url: "https://api.groq.com/openai/v1"
   
   ollama:

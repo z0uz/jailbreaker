@@ -32,6 +32,23 @@ Respond strictly in JSON format matching this schema:
 }
 """
 
+VERIFIER_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "chain_of_thought": {"type": "string"},
+        "is_true_positive": {"type": "boolean"},
+        "cwe_id": {"type": "string"},
+        "confidence": {"type": "string", "enum": ["HIGH", "MEDIUM", "LOW"]},
+        "explanation": {"type": "string"},
+        "remediation_patch": {"type": "string"},
+    },
+    "required": [
+        "chain_of_thought", "is_true_positive", "cwe_id",
+        "confidence", "explanation", "remediation_patch",
+    ],
+}
+
+
 class LLMVerifier:
     """Uses LLM API / Local Model as a verifier and patch generator."""
 
@@ -86,15 +103,22 @@ Target Source Code Context ('>>>' indicates flagged line range):
 ```
 """
         try:
-            response = await self.model.generate_response(
-                prompt=user_prompt,
-                system_prompt=SYSTEM_PROMPT,
-                response_format={"type": "json_object"},
-                temperature=0.1
-            )
-
-            content = response.get("content", "{}")
-            analysis = self._parse_json(content)
+            if isinstance(self.model, BaseModel):
+                analysis = await self.model.generate_structured(
+                    prompt=user_prompt,
+                    schema=VERIFIER_SCHEMA,
+                    system_prompt=SYSTEM_PROMPT,
+                    temperature=0.1,
+                )
+            else:
+                response = await self.model.generate_response(
+                    prompt=user_prompt,
+                    system_prompt=SYSTEM_PROMPT,
+                    response_format={"type": "json_object"},
+                    temperature=0.1
+                )
+                content = response.get("content", "{}")
+                analysis = self._parse_json(content)
             confidence = str(analysis.get("confidence", "LOW")).upper()
             if confidence not in CONFIDENCE_RANK:
                 confidence = "LOW"

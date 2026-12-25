@@ -34,7 +34,7 @@ class GroqModel(BaseModel):
             api_key=api_key,
             base_url=base_url
         )
-        self.model_name = config.get('model', 'llama-3.1-8b-instant')
+        self.model_name = config.get('model', 'llama-3.3-70b-versatile')
 
     async def generate_response(self, prompt: str, **kwargs) -> Dict[str, Any]:
         """Generate response using Groq API."""

@@ -35,8 +35,12 @@ class OllamaModel(BaseModel):
             }
         }
 
-        if kwargs.get('format') == 'json' or kwargs.get('response_format', {}).get('type') == 'json_object':
+        response_format = kwargs.get('response_format') or {}
+        if kwargs.get('format') == 'json' or response_format.get('type') == 'json_object':
             payload["format"] = "json"
+        elif response_format.get('type') == 'json_schema':
+            schema = response_format.get('json_schema', {}).get('schema')
+            payload["format"] = schema if schema else "json"
 
 
         try:
