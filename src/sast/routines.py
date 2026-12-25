@@ -107,7 +107,12 @@ async def red_team_routine(target_path: str, context: Dict[str, Any]) -> Dict[st
     if not verifier:
         return {"routine": "red_team", "status": "skipped", "reason": "No LLM verifier supplied in context to grade attacks."}
         
-    teamer = RedTeamer(target_url=target_url, verifier=verifier)
+    teamer = RedTeamer(
+        target_url=target_url,
+        verifier=verifier,
+        canaries=context.get("canaries"),
+        transcript_path=context.get("transcript_path"),
+    )
     findings = await teamer.execute_attacks()
     return {
         "routine": "red_team",

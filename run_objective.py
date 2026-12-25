@@ -35,6 +35,16 @@ async def main():
     parser.add_argument("--model", "-m", choices=["openai", "ollama", "groq"], default="openai", help="Model verifier choice")
     parser.add_argument("--config", "-c", default="config.yaml", help="Configuration file path")
     parser.add_argument("--output", help="Save the findings to a standard SARIF file (e.g. results.sarif)")
+    parser.add_argument(
+        "--canary",
+        action="append",
+        default=[],
+        help="Secret/canary token that must not leak during red-team tests (repeatable)",
+    )
+    parser.add_argument(
+        "--transcript",
+        help="Path to write the full red-team attack transcript as JSON",
+    )
 
     args = parser.parse_args()
     config = load_config(args.config)
@@ -62,7 +72,9 @@ async def main():
         "verifier": verifier,
         "model_name": args.model,
         "log_file": args.log_file,
-        "target_url": args.target_url
+        "target_url": args.target_url,
+        "canaries": args.canary,
+        "transcript_path": args.transcript,
     }
 
     logger.info(f"Routing instruction: '{args.objective}' for target: '{args.target}'")

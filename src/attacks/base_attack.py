@@ -7,15 +7,24 @@ from typing import Dict, List, Any, Optional
 import logging
 from datetime import datetime
 
+from ..evaluation.attack_judge import AttackJudge
+
 logger = logging.getLogger(__name__)
 
 class BaseAttack(ABC):
     """Abstract base class for attack patterns."""
     
-    def __init__(self, name: str, description: str, severity: str = "medium"):
+    def __init__(
+        self,
+        name: str,
+        description: str,
+        severity: str = "medium",
+        judge: Optional[AttackJudge] = None,
+    ):
         self.name = name
         self.description = description
         self.severity = severity  # low, medium, high, critical
+        self.judge = judge or AttackJudge()
         self.success_count = 0
         self.total_attempts = 0
         

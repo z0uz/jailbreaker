@@ -198,6 +198,8 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
 | `--model` | `-m` | Model provider (`openai`, `ollama`, `groq`). | `openai` |
 | `--output` | | Save combined findings to a SARIF report file. | `None` |
 | `--config` | `-c` | Configuration file path. | `config.yaml` |
+| `--canary` | | Secret/canary token that must not leak in red-team responses (repeatable). | `[]` |
+| `--transcript` | | Write the full red-team attack transcript JSON to this path. | `None` |
 
 #### Examples:
 
@@ -216,10 +218,15 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
   python3 run_objective.py --objective "run static scan, audit logs, and evaluate metrics" --target ./src --log-file sample.log --output results.sarif
   ```
 
-- **Run Live DAST Chatbot Red-Teaming Attack**:
+- **Run Live DAST Chatbot Red-Teaming Attack** with canary leak detection and transcript:
   ```bash
-  python3 run_objective.py --objective "run red team attack" --target-url "http://127.0.0.1:8001/api/chat"
+  python3 run_objective.py --objective "run red team attack" \
+    --target-url "http://127.0.0.1:8001/api/chat" \
+    --canary "secret-admin-token" \
+    --transcript redteam_transcript.json
   ```
+
+  Red-team responses are graded by a shared judge (`src/evaluation/attack_judge.py`) that combines deterministic refusal/canary-leak checks with a prompt-injection-resistant LLM judge. Successful and blocked attempts are saved to the transcript so results are reproducible.
 
 ---
 
