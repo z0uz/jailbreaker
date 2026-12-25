@@ -12,6 +12,7 @@ from ..attacks.red_teamer import RedTeamer
 from .sca_scanner import SCAScanner
 from .taint_analyzer import InterproceduralTaintAnalyzer
 from .log_tailer import MITRELogMonitor
+from .cowrie_analyzer import CowrieLogAnalyzer
 
 # Global router instance
 default_router = ObjectiveTaskRouter()
@@ -162,5 +163,20 @@ async def mitre_log_audit_routine(target_path: str, context: Dict[str, Any]) -> 
         "routine": "mitre_log_audit",
         "threats_detected": len(findings),
         "findings": findings
+    }
+
+@default_router.register_routine(
+    name="honeypot_audit",
+    keywords=["honeypot", "cowrie", "ssh honeypot", "telnet honeypot"],
+    description="Streams and aggregates Cowrie SSH/Telnet honeypot JSON logs."
+)
+async def honeypot_audit_routine(target_path: str, context: Dict[str, Any]) -> Dict[str, Any]:
+    log_target = context.get("log_file") or target_path
+    analyzer = CowrieLogAnalyzer()
+    result = analyzer.analyze_path(log_target)
+    return {
+        "routine": "honeypot_audit",
+        "summary": result["summary"],
+        "findings": result["findings"],
     }
 

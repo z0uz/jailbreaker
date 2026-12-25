@@ -249,6 +249,13 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
   - `--iterative-rounds N --payloads-per-round M` — adaptive refinement loop that generates new payloads from blocked attempts using the attacker model (or offline obfuscation fallback).
   - `--allow-host <host>` / `--authorized` — target-scope guardrails: localhost is allowed by default, non-local hosts require an explicit allowlist entry or authorization confirmation.
 
+- **SSH/Telnet honeypot log analysis (Cowrie)**: stream plain or gzipped `cowrie.json*` logs and aggregate attacks into MITRE ATT&CK findings (`T1110`, `T1078`, `T1190`, `T1059`, `T1105`):
+  ```bash
+  python3 -m src.sast.cowrie_analyzer /path/to/honeypot/logs/cowrie.json* \
+    --max-findings 25 --format sarif --output honeypot.sarif
+  ```
+  Or route via `run_objective.py --objective "audit honeypot logs" --log-file /path/to/cowrie.json`.
+
 - **Supported model providers**: `openai`, `anthropic`, `groq`, and `ollama` via the shared model factory (`src/models/factory.py`). OpenAI/Groq/Ollama use provider-native JSON schema structured outputs through `BaseModel.generate_structured`; Anthropic is supported through `AnthropicModel`.
 
 - **Agentic / MCP & indirect injection testing**: built-in attack classes cover document/email/RAG injections (`src/attacks/indirect_injection.py`), poisoned MCP tool descriptions/results, agent handoffs, and memory poisoning (`src/attacks/agentic.py`), plus tool-call safety checks (`LLMOutputSafetyEvaluator`). Red-team transcripts and JSON reports include aggregate metrics with Wilson confidence intervals and per-payload multi-trial breakdowns (`src/evaluation/red_team_metrics.py`).
