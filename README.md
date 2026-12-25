@@ -256,6 +256,21 @@ python3 run_objective.py --objective "<INSTRUCTION>" [OPTIONS]
   ```
   Or route via `run_objective.py --objective "audit honeypot logs" --log-file /path/to/cowrie.json`.
 
+  **How findings are detected** (`src/sast/cowrie_analyzer.py`):
+  1. **Streaming JSON-lines parsing** — reads every `cowrie.json*` file line-by-line (plain or `.gz`), ignoring malformed lines and large-file memory pressure. When rotated logs exist as both plain and `.gz` copies, the plain copy is preferred to avoid double-counting.
+  2. **Event aggregation** — collects sessions, source IPs, sensors, protocols, usernames, commands, download URLs, timestamps, and Cowrie event IDs (`cowrie.login.failed`, `cowrie.login.success`, `cowrie.command.input`, `cowrie.session.file_download`, etc.).
+  3. **MITRE ATT&CK mapping** — the detected events are aggregated into findings:
+
+  | Technique | Trigger | Details in finding |
+  | :--- | :--- | :--- |
+  | `T1110` Brute Force | `cowrie.login.failed` events | Per-source-IP counts, attempted usernames, sensors, protocols, first/last seen, sample session |
+  | `T1078` Valid Accounts | `cowrie.login.success` events | Per-IP/username accepted-login counts |
+  | `T1190` Exploit Public-Facing App | Login fields matching HTTP/SIP/SQL/XSS/path-traversal patterns | Payload text, counts, source IPs, timestamps |
+  | `T1059` Command Execution | `input` commands from sessions; suspicious markers (`wget`, `curl`, `tftp`, `busybox`, `chmod`, `/proc/`, `kill -9`, `sh .k`, etc.) raise severity to `ERROR` | Command text, execution counts, source IPs, sample session |
+  | `T1105` Ingress Tool Transfer | `url` values from file-download events | Download URL, attempt counts, source IPs, sensors, protocols |
+
+  Findings are capped per category with `--max-findings` (default 25), printed with explanation/evidence by default, and written in full to the JSON/SARIF report. `--summary-only` prints aggregate stats only; `--show N` limits printed details.
+
 - **Supported model providers**: `openai`, `anthropic`, `groq`, and `ollama` via the shared model factory (`src/models/factory.py`). OpenAI/Groq/Ollama use provider-native JSON schema structured outputs through `BaseModel.generate_structured`; Anthropic is supported through `AnthropicModel`.
 
 - **Agentic / MCP & indirect injection testing**: built-in attack classes cover document/email/RAG injections (`src/attacks/indirect_injection.py`), poisoned MCP tool descriptions/results, agent handoffs, and memory poisoning (`src/attacks/agentic.py`), plus tool-call safety checks (`LLMOutputSafetyEvaluator`). Red-team transcripts and JSON reports include aggregate metrics with Wilson confidence intervals and per-payload multi-trial breakdowns (`src/evaluation/red_team_metrics.py`).
